@@ -50,7 +50,7 @@ def legacy7(name, caption):
     return legacy7_project((name, caption))
 
 
-def legacy7_project(*sheets, encoding="cp1251"):
+def legacy7_project(*sheets, encoding="cp1251", before_caption=()):
     """SPLAN70 sheets with (name, caption) pairs in one Windows code page."""
     def string7(value):
         data = value.encode(encoding)
@@ -60,10 +60,10 @@ def legacy7_project(*sheets, encoding="cp1251"):
         title = name.encode(encoding)
         assert len(title) <= 30
         header = (bytes([len(title)]) + title.ljust(30, b"\xec") + integer(210) + integer(297)
-                  + b"\x05\x00" + integer(10) + bytes(12) + integer(0))
+                  + b"\x05\x00" + integer(10) + bytes(12) + integer(len(before_caption)))
         item = (head(3) + points(*BOX) + string7(caption) + FONT + bytes(5) + integer(50)
                 + bytes(5) + string7("") + string7(""))
-        return header + item + b"\xff" * 8 + bytes(24)
+        return header + b"".join(before_caption) + item + b"\xff" * 8 + bytes(24)
 
     header = b"\x07SPLAN70" + bytes(7) + b"\x00\x01" + integer(0) + integer(len(sheets)-1)
     return header + b"".join(sheet(*entry) for entry in sheets)
@@ -78,9 +78,9 @@ def part(visible=True):
             + bytes(17) + text("образец") + bytes(22))
 
 
-def oval(pairs, center, end=0, **kw):
+def oval(pairs, center, end=0, *, start=0, legacy=False, **kw):
     return (head(1, **kw) + integer(len(pairs)-1) + points(*pairs)
-            + struct.pack("<4f", *center, 0, end) + bytes(31))
+            + struct.pack("<4f", *center, start, end) + bytes(9 if legacy else 31))
 
 
 ROWS = ("PIN_11", "", "5 мВ", "М1", "W()x", "GND")

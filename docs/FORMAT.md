@@ -28,7 +28,7 @@ Both tabs use the source sheet size in millimetres at 1:1. [Plot settings][plot]
 
 | Type, decimal | Output and limits |
 | --- | --- |
-| 1 | Circular outlines use `CIRCLE`. Other arcs and ellipses retain sampled vertices. |
+| 1 | A full turn uses `CIRCLE` only if samples span both sides of the center on each axis and their radii agree within float32 rounding. Arcs stay open. Ellipses retain their sampled vertices. |
 | 2, 5 | Rectangles and polygons use closed polylines, solid hatches or white-background masks as applicable. |
 | 3, 10, 11 | Editable `TEXT` with Arial substitution. Frame direction controls rotation. Row spacing and character widths are estimates. Blank rows keep their place. |
 | 4, 12 | Lines, polylines and cubic Bézier curves. Marker sizes and some dash patterns are approximate. |
@@ -70,7 +70,7 @@ Create a small synthetic record in [reader_test.go](../internal/converter/reader
 
 | Тип в десятичной записи | Результат и ограничения |
 | --- | --- |
-| 1 | Контур полной окружности становится `CIRCLE`. Для остальных дуг и эллипсов используются сохранённые вершины. |
+| 1 | Полный оборот даёт `CIRCLE`, если вершины лежат по обе стороны от центра по каждой оси, а радиусы совпадают с учётом округления float32. Дуги остаются разомкнутыми. Эллипсы сохраняют исходные вершины. |
 | 2, 5 | Для прямоугольников и многоугольников используются замкнутые полилинии, сплошная заливка или маска белого фона. |
 | 3, 10, 11 | Надписи остаются редактируемыми объектами `TEXT`. Шрифт заменяется на Arial. Поворот задаёт рамка. Ширина символов и межстрочный интервал приблизительны. Пустые строки сохраняют своё место. |
 | 4, 12 | Отрезки, полилинии и кубические кривые Безье. Размеры маркеров и часть штриховых линий воспроизводятся приблизительно. |

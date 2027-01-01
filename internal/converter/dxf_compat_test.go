@@ -3,6 +3,7 @@ package converter
 import (
 	"bytes"
 	"io"
+	"math"
 	"strconv"
 	"strings"
 	"testing"
@@ -157,6 +158,45 @@ func TestDXFCollapsedCircleAndShortArc(t *testing.T) {
 	if d.count != 3 || strings.Count(s, "\r\nCIRCLE\r\n") != 1 ||
 		strings.Count(s, "\r\nHATCH\r\n") != 1 || !strings.Contains(s, "\r\nLWPOLYLINE\r\n") {
 		t.Fatal("collapsed points became a phantom circle, or the short arc acquired a fill")
+	}
+}
+
+func TestFullTurnAtFloat32Precision(t *testing.T) {
+	pi, turn := float32(math.Pi), float32(2*math.Pi)
+	for _, tc := range []struct {
+		start, end float32
+		full       bool
+	}{
+		{pi, pi, true},
+		{0, turn, true},
+		{pi, -pi, true},
+		{pi, 3 * math.Pi, true},
+		{pi, math.Nextafter32(pi, 4), false},
+		{0, math.Nextafter32(turn, 0), false},
+		{math.Nextafter32(turn, 7), 0, false},
+	} {
+		if fullTurn(float64(tc.start), float64(tc.end)) != tc.full {
+			t.Errorf("angles %g to %g: want full turn %t", tc.start, tc.end, tc.full)
+		}
+	}
+}
+
+func TestCircularSamplesAfterRounding(t *testing.T) {
+	// A rotated ellipse far from the origin and a small circle near it.
+	// Round the center and the samples independently, just as in a file.
+	rounded := func(x, y float64) Point { return Point{float64(float32(x)), float64(float32(y))} }
+	for _, c := range []Point{{-0.1, 0.3}, {9400.7, 6512.9}} {
+		for _, ry := range []float64{8, 7.995} {
+			var pts []Point
+			for i := range 32 {
+				a := float64(i) * math.Pi / 16
+				x, y := 8*math.Cos(a), ry*math.Sin(a)
+				pts = append(pts, rounded(c.X+0.8*x-0.6*y, c.Y+0.6*x+0.8*y))
+			}
+			if circularSamples(pts, rounded(c.X, c.Y)) != (ry == 8) {
+				t.Errorf("wrong classification for center %v and radii 8, %g", c, ry)
+			}
+		}
 	}
 }
 
