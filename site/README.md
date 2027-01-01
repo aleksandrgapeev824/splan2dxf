@@ -54,6 +54,15 @@ Use translations.py for the converter and guides.py for the export guides. Detai
 
 ## Project links / Адреса проекта
 
+The PDF and KOMPAS cards show the two HL1 search results and the XT1–XT2 dimension on the A4 example. If the drawing changes, check both crops and regenerate the PNGs from the project root.
+
+На карточках PDF и КОМПАС показаны два совпадения HL1 и размер между XT1 и XT2 на листе А4. Если пример изменится, проверьте границы фрагментов и обновите PNG из корня проекта.
+
+~~~sh
+inkscape site/pdf-card.svg -o site/pdf-card.png
+inkscape site/kompas-card.svg -o site/kompas-card.png
+~~~
+
 Set the site owner in [routes.py](routes.py). Before deployment, [pages.py](../verification/pages.py) independently checks the owner, published paths, sample links in the guides and the ZIP URL pinned by Scoop. If the project moves, update the expected owner in that check and scan the printed QR codes again.
 
 Владелец сайта задан в [routes.py](routes.py). Перед публикацией [pages.py](../verification/pages.py) отдельно проверяет владельца, адреса страниц, ссылки на примеры в инструкциях и адрес архива для Scoop. При переезде обновите ожидаемое имя в проверке и заново считайте QR-коды с раздаточных материалов.

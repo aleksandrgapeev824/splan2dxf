@@ -29,10 +29,10 @@ class Page:
 PUBLIC_PAGES = (
     Page("", HOME, "page.html", "SoftwareApplication", "social.png"),
     Page("view-", VIEW, "view.html", "WebApplication", "viewer-card.png"),
-    Page("pdf-", PDF, "pdf.html", "WebApplication", "viewer-card.png"),
+    Page("pdf-", PDF, "pdf.html", "WebApplication", "pdf-card.png"),
     Page("parts-", PARTS, "parts.html", "WebApplication", "parts-card.png"),
     Page("compare-", COMPARE, "review.html", "WebApplication", "compare-card.png"),
     Page("lab-", LAB, "lab.html", "LearningResource", "lab-card.png"),
-    Page("kompas-", KOMPAS, "kompas.html", "WebApplication", "viewer-card.png"),
+    Page("kompas-", KOMPAS, "kompas.html", "WebApplication", "kompas-card.png"),
     Page("guide-", GUIDE, "guide.html", "TechArticle", "social.png"),
 )

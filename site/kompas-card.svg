@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+     width="1200" height="630" viewBox="0 0 1200 630" font-family="Liberation Sans, Arial, sans-serif">
+  <title>splan2dxf · KOMPAS-3D · DXF · XT1 ↕ XT2 · 102 mm</title>
+  <rect width="1200" height="630" fill="white"/>
+  <path d="M0 0H1200V126H0Z" fill="#102d48"/>
+  <g transform="translate(53 46)" fill="#102d48" stroke="#5ef1c8" stroke-width="4" stroke-linejoin="round">
+    <path d="M0 11H19L32 26H68M43 26L56 6H68" fill="none"/>
+    <circle cy="11" r="5"/><circle cx="68" cy="6" r="5"/><circle cx="68" cy="26" r="5"/>
+  </g>
+  <g fill="white" font-weight="700" letter-spacing="-1.4">
+    <text x="147" y="77" font-size="43">splan2dxf</text>
+    <text x="1148" y="83" text-anchor="end" font-size="59">KOMPAS-3D</text>
+    <text x="707" y="83" text-anchor="end" font-size="59" fill="#5ef1c8">DXF</text>
+  </g>
+  <path d="M755 46L774 64L755 82M773 64H733" fill="none" stroke="#5ef1c8" stroke-width="7"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="0" y="126" width="378" height="504" fill="#e6f1f7"/>
+  <rect x="37" y="157" width="315" height="445.5" fill="#c0d4e0"/>
+  <image inkscape:svg-dpi="384" x="30" y="150" width="315" height="445.5" xlink:href="../examples/indicator.svg"/>
+  <!-- The crop starts at (26,22) mm, with 3.4 px per mm in both directions. -->
+  <image inkscape:svg-dpi="384" x="577" y="145" width="561" height="465.8" xlink:href="../examples/circuit.svg"/>
+  <g fill="none" stroke="#007361" stroke-width="4">
+    <circle cx="611" cy="213" r="18"/><circle cx="611" cy="559.8" r="18"/>
+    <path d="M584 213H464M584 559.8H464M482 213V348M482 424V559.8"/>
+  </g>
+  <g fill="#007361">
+    <path d="M482 213L474 238H490ZM482 559.8L474 534.8H490Z"/>
+    <text x="482" y="402" text-anchor="middle" font-size="43" font-weight="700">102 mm</text>
+  </g>
+</svg>

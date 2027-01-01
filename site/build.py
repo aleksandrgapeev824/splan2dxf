@@ -86,8 +86,8 @@ def render(lang, page, template, alternates, assets):
     routes = page.routes
     is_app = routes is not GUIDE
     text = {**VIEW_TEXT[lang], **PAGES[lang], **CHECK[lang]}
-    for key in ("pdf_link", "card_alt"):
-        text[key] = PDF_TEXT[lang][key]
+    text["pdf_link"] = PDF_TEXT[lang]["pdf_link"]
+    text["card_alt"] = PDF_TEXT[lang]["circuit_alt"]
     for key in ("lab_link", "lab_volunteer", "eskd_title", "lab_class"):
         text[key] = LAB_TEXT[lang][key]
     if routes in (VIEW, PDF, COMPARE, PARTS, LAB, KOMPAS):

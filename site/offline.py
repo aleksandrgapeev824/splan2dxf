@@ -58,7 +58,7 @@ def make_viewer(folder, repo):
         params = {k: escape(v) for k, v in trans.items() if isinstance(v, str)}
         params.update(messages=escape(json.dumps(status, ensure_ascii=False)), engine=version,
                       version=version, repo=repo, anchor="english", icon=svg + encoded("res/icon.svg"),
-                      circuit=svg + encoded("examples/circuit.svg"), card_alt=escape(PDF_TEXT[lang]["card_alt"]),
+                      circuit=svg + encoded("examples/circuit.svg"), card_alt=escape(PDF_TEXT[lang]["circuit_alt"]),
                       notices=escape(text("LICENSE") + "\n\n" + text("docs/NOTICES.txt")))
         picker = text("site/picker.html").format(cad_help="", **params)
         # Replace online feedback links with inert targets for shared UI state.

@@ -12,6 +12,8 @@
 >
 > https://oopssec.github.io/splan2dxf/ru/splan-v-kompas/#trial
 
+[Картинка для публикации · 1200 × 630](https://oopssec.github.io/splan2dxf/kompas-card.png)
+
 **Из sPlan в Автокад**
 
 > Откройте исходную схему SPL8 или SPL7 (бета) в браузере и скачайте DXF. В AutoCAD можно править надписи и сохранять копию в DWG. На странице есть два примера и проверка масштаба по расстоянию между клеммами.
@@ -32,6 +34,8 @@
 
 [Задание для печати](https://oopssec.github.io/splan2dxf/ru/praktikum-splan/#worksheet) · [Размеры по ЕСКД](https://oopssec.github.io/splan2dxf/ru/praktikum-splan/#eskd) · [Карточка для публикации · 1200 × 630](https://oopssec.github.io/splan2dxf/lab-card.png) · [QR · SVG](https://oopssec.github.io/splan2dxf/lab-ru.svg) · [Рассказать о проверке](https://github.com/OopsSec/splan2dxf/issues/17)
 
+**Перечень элементов в Excel**
+
 > В схеме sPlan три листа, и на каждом свой R1. Какой номинал у второго? Откройте перечень и нажмите R1 на листе 2. Проверьте ответ на схеме и сохраните таблицу в Excel.
 >
 > https://oopssec.github.io/splan2dxf/ru/splan-v-excel/#sheets
@@ -44,11 +48,15 @@
 >
 > https://oopssec.github.io/splan2dxf/ru/sravnit-shemy-splan/#compare
 
+[Картинка для публикации · 1200 × 630](https://oopssec.github.io/splan2dxf/compare-card.png)
+
 **PDF с поиском по кириллице**
 
 > В [схеме на А4](https://oopssec.github.io/splan2dxf/ru/splan-v-pdf/#a4) нажмите «Печать / PDF» и выберите в Chrome «Сохранить как PDF». Откройте файл и найдите «Светодиод красный». В перечне элементов это строка HL1.
 >
 > Готовый PDF для проверки — https://oopssec.github.io/splan2dxf/indicator.pdf
+
+[Картинка для публикации · 1200 × 630](https://oopssec.github.io/splan2dxf/pdf-card.png)
 
 splan2dxf открывает `.spl8` и `.spl7` (бета) на вашем устройстве и сохраняет редактируемый DXF.
 
@@ -65,6 +73,8 @@ Read the community rules and look for an existing thread. If you work on the pro
 > I maintain splan2dxf and would like to check how KOMPAS-3D imports one sample. Open the full DXF as an FRW fragment or insert the frameless copy into a CDW drawing. What distance do you get between the centres of XT1 and XT2? Please include your KOMPAS version, format and measurement in mm. Both files are public examples.
 >
 > https://oopssec.github.io/splan2dxf/splan-to-kompas/#trial
+
+[Sharing image · 1200 × 630](https://oopssec.github.io/splan2dxf/kompas-card.png)
 
 **From sPlan to AutoCAD**
 
@@ -86,6 +96,8 @@ Read the community rules and look for an existing thread. If you work on the pro
 
 [Print the worksheet](https://oopssec.github.io/splan2dxf/splan-lab/#worksheet) · [A4 dimensions](https://oopssec.github.io/splan2dxf/splan-lab/#eskd) · [Sharing image · 1200 × 630](https://oopssec.github.io/splan2dxf/lab-card.png) · [QR · SVG](https://oopssec.github.io/splan2dxf/lab-en.svg) · [Report your result](https://github.com/OopsSec/splan2dxf/issues/17)
 
+**Parts list in Excel**
+
 > Three sheets, three different values for R1. Which one is on sheet 2? Open the sPlan parts list, click R1 on that sheet and check the drawing. You can save the list as an Excel file.
 >
 > https://oopssec.github.io/splan2dxf/splan-to-excel/#sheets
@@ -98,11 +110,15 @@ Read the community rules and look for an existing thread. If you work on the pro
 >
 > https://oopssec.github.io/splan2dxf/compare-splan/#compare
 
+[Sharing image · 1200 × 630](https://oopssec.github.io/splan2dxf/compare-card.png)
+
 **Search for Cyrillic text in a PDF**
 
 > Open the [A4 circuit](https://oopssec.github.io/splan2dxf/splan-to-pdf/#a4), click **Print / PDF** and choose **Save as PDF** in Chrome. Open the saved file and search for “Светодиод красный” (red LED). It appears in the parts list next to HL1.
 >
 > Try the sample PDF at https://oopssec.github.io/splan2dxf/indicator.pdf
+
+[Sharing image · 1200 × 630](https://oopssec.github.io/splan2dxf/pdf-card.png)
 
 splan2dxf opens `.spl8` and `.spl7` (beta) on your device and exports editable DXF.
 
@@ -117,6 +133,8 @@ Prüfen Sie die Regeln und suchen Sie nach einem passenden Beitrag. Wenn Sie am 
 > Ich arbeite an splan2dxf und suche jemanden, der den Import in KOMPAS-3D ausprobieren kann. Öffnen Sie die vollständige DXF als FRW-Fragment oder fügen Sie die Kopie ohne Rahmen in eine CDW-Zeichnung ein. Welchen Abstand messen Sie zwischen den Mittelpunkten von XT1 und XT2? Version, Format und Messwert in mm genügen. Beide Beispieldateien sind öffentlich.
 >
 > https://oopssec.github.io/splan2dxf/de/splan-in-kompas/#trial
+
+[Bild zum Teilen · 1200 × 630](https://oopssec.github.io/splan2dxf/kompas-card.png)
 
 **Von sPlan zu AutoCAD**
 
@@ -138,6 +156,8 @@ Prüfen Sie die Regeln und suchen Sie nach einem passenden Beitrag. Wenn Sie am 
 
 [Arbeitsblatt drucken](https://oopssec.github.io/splan2dxf/de/splan-uebung/#worksheet) · [A4-Maße](https://oopssec.github.io/splan2dxf/de/splan-uebung/#eskd) · [Bild zum Teilen · 1200 × 630](https://oopssec.github.io/splan2dxf/lab-card.png) · [QR · SVG](https://oopssec.github.io/splan2dxf/lab-de.svg) · [Ergebnis melden](https://github.com/OopsSec/splan2dxf/issues/17)
 
+**Stückliste in Excel**
+
 > Drei Blätter, drei verschiedene Werte für R1. Welchen Wert hat R1 auf Blatt 2? Öffnen Sie die sPlan-Stückliste, klicken Sie auf R1 von Blatt 2 und prüfen Sie den Wert im Schaltplan. Sie können die Liste als Excel-Datei speichern.
 >
 > https://oopssec.github.io/splan2dxf/de/splan-stueckliste/#sheets
@@ -150,11 +170,15 @@ Prüfen Sie die Regeln und suchen Sie nach einem passenden Beitrag. Wenn Sie am 
 >
 > https://oopssec.github.io/splan2dxf/de/splan-vergleichen/#compare
 
+[Bild zum Teilen · 1200 × 630](https://oopssec.github.io/splan2dxf/compare-card.png)
+
 **Kyrillischen Text im PDF suchen**
 
 > Öffnen Sie den [Schaltplan im A4-Format](https://oopssec.github.io/splan2dxf/de/splan-als-pdf/#a4). Klicken Sie auf **Drucken / PDF** und wählen Sie in Chrome **Als PDF speichern**. Suchen Sie in der gespeicherten Datei nach „Светодиод красный“ (rote LED). Der Eintrag steht in der Stückliste neben HL1.
 >
 > PDF zum Ausprobieren — https://oopssec.github.io/splan2dxf/indicator.pdf
+
+[Bild zum Teilen · 1200 × 630](https://oopssec.github.io/splan2dxf/pdf-card.png)
 
 splan2dxf öffnet `.spl8` und `.spl7` (Beta) lokal auf Ihrem Gerät und exportiert bearbeitbare DXF-Dateien.
 

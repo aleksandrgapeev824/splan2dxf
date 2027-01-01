@@ -77,8 +77,9 @@ def main():
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
         try:
             base = f"http://127.0.0.1:{server.server_port}/"
-            for route, width in [("ru/sravnit-shemy-splan/", 375), ("de/splan-vergleichen/", 320),
-                                 ("compare-splan/", 1366)]:
+            for route, paper, width in [("ru/sravnit-shemy-splan/", "ru/splan-v-pdf/", 375),
+                                        ("de/splan-vergleichen/", "de/splan-als-pdf/", 320),
+                                        ("compare-splan/", "splan-to-pdf/", 1366)]:
                 tab = browser.new_page(viewport={"width": width, "height": 812}, has_touch=width < 600)
                 tab.set_default_timeout(12000)
                 issues = []
@@ -86,6 +87,14 @@ def main():
                 tab.on("request", lambda r: issues.append(r.url) if r.method != "GET" or
                        not r.url.startswith((base, "blob:", "data:")) else None)
                 verify(tab, base, route, width)
+                for source in (route, paper):
+                    tab.goto(base + source)
+                    link = tab.locator('article a[href$="/#sheets"]')
+                    expect(link).to_be_visible()
+                    assert link.evaluate("a => [...a.getClientRects()].every(r => r.left >= 0 && r.right <= innerWidth)")
+                    link.click()
+                    expect(tab.locator("#drawing[open]")).to_be_visible(timeout=25000)
+                    expect(tab.locator("#sheet option")).to_have_count(3)
                 tab.close()
                 assert not issues, issues
             tab = browser.new_page()

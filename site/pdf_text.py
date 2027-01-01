@@ -17,7 +17,9 @@ PDF_TEXT = {
         reference="На учебном листе А4 расстояние между центрами XT1 и XT2 составляет 102 мм. Если выбрать А4 с полями 5 мм без дополнительного отступа под подшивку, оно уменьшится до 97,14 мм. Масштаб составит 95,24 %.",
         measure_label="Между XT1 и XT2, мм", measured="Масштаб отпечатка", error_length="Введите расстояние от 0,01 до 1000 мм с точностью до сотых.",
         double_fit="Если расстояние меньше расчётного, проверьте, не включена ли подгонка в драйвере принтера. Настройки печати не влияют на DXF.",
-        card_alt="Три цепи с выключателями SA1–SA3 и светодиодами HL1–HL3",
+        parts_demo="Найти R1 на трёх листах и выгрузить перечень в Excel",
+        circuit_alt="Три цепи с выключателями SA1–SA3 и светодиодами HL1–HL3",
+        card_alt="Поиск в PDF нашёл HL1 дважды, на схеме у светодиода и в перечне элементов.",
     ),
     "en": dict(
         pdf_link="sPlan to PDF", title="sPlan to PDF | Print SPL8 and SPL7 drawings on A4, A3 or Letter",
@@ -36,7 +38,9 @@ PDF_TEXT = {
         reference="On the A4 example, the centres of XT1 and XT2 are 102 mm apart. With A4 paper, a 5 mm margin and no extra binding space, the distance drops to 97.14 mm at 95.24% scale.",
         measure_label="XT1 to XT2, mm", measured="Printed scale", error_length="Enter 0.01 to 1000 mm with up to two decimal places.",
         double_fit="If the distance is shorter than expected, check whether your printer driver also scales the page. Print settings do not change the DXF.",
-        card_alt="Three circuits with switches SA1–SA3 and LEDs HL1–HL3",
+        parts_demo="Find R1 on three sheets and export the parts list to Excel",
+        circuit_alt="Three circuits with switches SA1–SA3 and LEDs HL1–HL3",
+        card_alt="Two PDF search matches for HL1, next to the LED in the schematic and in the parts list.",
     ),
     "de": dict(
         pdf_link="sPlan als PDF", title="sPlan als PDF speichern | SPL8 und SPL7 auf A4 oder A3 drucken",
@@ -55,6 +59,8 @@ PDF_TEXT = {
         reference="Auf dem A4-Beispiel beträgt der Abstand zwischen den Mittelpunkten von XT1 und XT2 genau 102 mm. Auf A4 mit 5 mm Rand ohne zusätzlichen Heftrand sind es 97,14 mm bei einem Maßstab von 95,24 %.",
         measure_label="XT1 bis XT2, mm", measured="Druckmaßstab", error_length="Geben Sie 0,01 bis 1000 mm mit höchstens zwei Nachkommastellen ein.",
         double_fit="Ist der Abstand kleiner als erwartet, prüfen Sie, ob der Druckertreiber die Seite nochmals verkleinert. Die Druckeinstellungen ändern die DXF-Datei nicht.",
-        card_alt="Drei Stromkreise mit Schaltern SA1–SA3 und LEDs HL1–HL3",
+        parts_demo="R1 auf drei Blättern finden und die Stückliste nach Excel exportieren",
+        circuit_alt="Drei Stromkreise mit Schaltern SA1–SA3 und LEDs HL1–HL3",
+        card_alt="Zwei Treffer für HL1 im PDF, einer an der LED im Schaltplan und einer in der Stückliste.",
     ),
 }

@@ -8,7 +8,8 @@ const root = new URL("../build/pages/", import.meta.url);
 const read = name => readFileSync(new URL(name, root));
 const base = "https://oopssec.github.io/splan2dxf/";
 const routes = { en: "", ru: "ru/", de: "de/" };
-for (const file of ["parts-card.png", "lab-card.png", "compare-card.png", "viewer-card.png", "social.png"]) {
+for (const file of ["parts-card.png", "lab-card.png", "compare-card.png", "viewer-card.png", "social.png",
+                    "pdf-card.png", "kompas-card.png"]) {
   const png = read(file);
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630], file);
 }
@@ -72,6 +73,18 @@ for (const [lang, path] of Object.entries(routes)) {
   assert.ok(page.includes(reviews[lang] + '"') && view.includes(reviews[lang] + '"'));
   assert.ok(print.includes('id="search"'));
   const transfer = read(kompas[lang] + "index.html").toString();
+  for (const [html, name, label] of [[print, "pdf", "HL1"], [transfer, "kompas", "102"]]) {
+    const card = base + name + "-card.png";
+    const metadata = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+    assert.equal(metadata.image, card);
+    assert.ok(html.includes('property="og:image" content="' + card + '"'));
+    assert.ok(html.includes('name="twitter:image" content="' + card + '"'));
+    const alt = html.match(/property="og:image:alt" content="([^"]+)"/)[1];
+    assert.ok(alt.includes(label) && html.includes('name="twitter:image:alt" content="' + alt + '"'));
+  }
+  for (const html of [print, review]) {
+    assert.ok(html.includes('<a href="' + "../".repeat(path ? 2 : 1) + parts[lang] + '#sheets">'));
+  }
   assert.ok(transfer.includes('id="terminal-reading"') && transfer.includes('id="kompas-note"'));
   assert.ok(transfer.includes('href="https://github.com/OopsSec/splan2dxf/issues/36"'));
   assert.ok(transfer.includes('kompas.js?v=' + createHash("sha256").update(read("kompas.js")).digest("hex").slice(0,12)));
