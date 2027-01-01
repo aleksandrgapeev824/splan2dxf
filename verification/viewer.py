@@ -608,6 +608,8 @@ def check_print_guide(tab, route):
 
 
 def main():
+    from text_roundtrip import check_languages
+
     root = Path(__file__).resolve().parents[1] / "build/pages"
     handler = functools.partial(Local, directory=root)
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
@@ -620,6 +622,7 @@ def main():
             tab.set_default_timeout(10000)
             tab.goto(base)
             check_drop(tab)
+            check_languages(tab, base)
             tab.close()
             print("PASS  Converter dialog shows failed drops and opens the next valid file")
             tab = browser.new_page(viewport={"width": 320, "height": 820}, has_touch=True)

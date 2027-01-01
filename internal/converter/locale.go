@@ -164,6 +164,7 @@ const (
 	msgPolygon
 	msgVertexArc
 	msgSplitLabel
+	msgLibreGlyph
 	msgDXFType
 	msgEOF
 	msgDecodedSize
@@ -284,6 +285,7 @@ var messages = [messageCount][2]string{
 	msgVertexCurve:    {"Curve reconstructed from vertices", "Кривая восстановлена по вершинам"},
 	msgPolygon:        {"0x%X: too few polygon vertices", "0x%X: недостаточно точек многоугольника"},
 	msgVertexArc:      {"Arc or ellipse reconstructed from vertices", "Дуга или эллипс восстановлены по вершинам"},
+	msgLibreGlyph:     {"The bundled LibreCAD font lc_opengost-ar lacks some characters. Check the text or change the font in CAD.", "В шрифте LibreCAD lc_opengost-ar нет некоторых символов. Проверьте надписи или смените шрифт в САПР."},
 	msgSplitLabel:     {"A long label was split into adjacent TEXT objects", "Длинная надпись разделена на соседние объекты TEXT"},
 	msgDXFType:        {"0x%X: unknown object type %d", "0x%X: неизвестный тип %d"},
 	msgEOF:            {"unexpected end of file, need %d bytes, %d remaining", "неожиданный конец файла, требуется байтов %d, доступно %d"},

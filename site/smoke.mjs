@@ -324,10 +324,74 @@ function image(bmp, size = bmp.length) {
   return Buffer.concat([header, deflateSync(Buffer.concat([length, bmp])), Buffer.alloc(4)]);
 }
 
-function withImages(records) {
+function withRecords(records) {
   const header = Buffer.from(sheet.subarray(0, 4 + 2 * sheet.readInt32LE(0) + 28));
   header.writeInt32LE(records.length - 1, header.length - 4);
   return Buffer.concat([input.subarray(0, offset + 4), header, ...records, sheet.subarray(-102)]);
+}
+
+// Exercise UTF-8 and UTF-16 limits in the actual exporter and SVG preview.
+// The labels below contain no XML delimiters. Keep the original code points.
+{
+  const tails = [
+    "Ω", "µ", "μ", "ϕ", "φ", "⚡", "⏚", "⌀", "Ø", "⏻",
+    "Ω⁻¹", "Т₂", "🔧", "Ž", "한", "하", "नमस्ते", "क्ष", "त्र", "मराठी",
+    "क्\u200dष", "বাংলা", "गा", "👩🏽\u200d🔧", "👩🏽", "👨\u200d👩\u200d👧\u200d👦", "🇷🇺", "🇨🇳", "🇨🇳🇯🇵", "क्\u200cष",
+    "أُ", "℃", "é", "ў", "e⃗", "U̅", "A\u200b", "a\u200d", "a\u200c", "⚠️",
+    "a\u034f", "\\U+03A9", "%%D", "^2", "\u200b\ufeff", "R₁₂", "H₂O", "\u0600ا", "تَ", "🔆",
+    "👨\u200d🦰", "☹️", "👩\u200d💻", "КС1", "Л1", "3×2,5 мм²", "△/Y", "GND", "∑", "≠",
+    "№", "±", "10⁻⁶", "─┬─", "R4–R7", "µΩ", "ВОЗДУХ", "⎓", "✓", "~",
+    "△", "↔", "泵", "停止", "警告", "見積", "操作盤", "배선", "☼", "الجهد",
+    "מתח", "Á", "ℓ", "ℜ", "Ω Δt → ≤",
+  ];
+  const labels = [];
+  for (const [prefix, first, last] of [["x",120,126], ["漢",80,84]]) {
+    for (const tail of tails) {
+      for (let n = first; n <= last; n++) labels.push(prefix.repeat(n) + tail + "Z");
+    }
+  }
+  for (const n of [123,124,125,126,248,249,250,251,254,255,256]) labels.push("Ж".repeat(n) + "Ω");
+  function caption(s) {
+    const header = Buffer.alloc(60);
+    header[0] = 3;
+    [0, 0, 1400, 0, 1400, 50, 0, 50].forEach((v,i) => header.writeFloatLE(v, 24+4*i));
+    header.writeInt32LE(s.length, 56);
+    // Empty font (5), attributes (14), empty hyperlink (4), reserved tail (38).
+    return Buffer.concat([header, Buffer.from(s, "utf16le"), Buffer.alloc(5+14+4+38)]);
+  }
+  const symbols = withRecords(["U₂ = 24 В", "PE ⏚", "24 V ⎓"].map(caption));
+  assert.deepEqual(convert(symbols, "en").warnings, []);
+  for (const lang of ["en", "ru"]) {
+    const check = convert(symbols, lang, true);
+    assert.equal(check.warnings.length, 1);
+    assert.match(check.warnings[0], /lc_opengost-ar.*\(2\)$/);
+    assert.ok(check.previews[0].svg.includes(">PE ⏚</text>"));
+  }
+  const result = convert(withRecords(labels.map(caption)), "en");
+  assert.ifError(result.error);
+  const pieces = [];
+  for (const part of entities(result.data).split("  0\nTEXT\n").slice(1)) {
+    const value = part.match(/\n  1\n([^\n]*)\n/)[1];
+    assert.ok(value.length && value.length * 2 <= 250 && Buffer.byteLength(value) <= 250);
+    pieces.push(value.replaceAll("^ ", "^").replaceAll("%%%%%%", "%%"));
+  }
+  const preview = [...result.previews[0].svg.matchAll(/<text [^>]*>(.*?)<\/text>/g)];
+  assert.deepEqual(preview.map(m => m[1]), pieces);
+  const segments = new Intl.Segmenter("en", {granularity:"grapheme"});
+  let index = 0, broken = 0;
+  for (const label of labels) {
+    const positions = new Set([...segments.segment(label)].map(s => s.index));
+    let joined = "";
+    while (joined.length < label.length) {
+      if (!positions.has(joined.length)) broken++;
+      assert.ok(index < pieces.length);
+      joined += pieces[index++];
+    }
+    assert.equal(joined, label);
+  }
+  assert.equal(index, pieces.length);
+  assert.equal(broken, 0, "Grapheme breaks in DXF and SVG");
+  console.log("PASS  Unicode boundaries", labels.length, "labels", pieces.length, "spans");
 }
 
 const assets = new Map();
@@ -337,7 +401,7 @@ for (const blue of [0, 1, 2, 3, 4]) {
   assets.set(`SP_${hash}.bmp`, bmp);
 }
 const records = [...assets.values()].map(bmp => image(bmp));
-const raster = convert(withImages([...records, records[0]]), "en");
+const raster = convert(withRecords([...records, records[0]]), "en");
 assert.ifError(raster.error);
 assert.equal(raster.ext, "zip");
 assert.equal(raster.sheets, 1);
@@ -375,7 +439,7 @@ const combine = (...pages) => {
   bytes.writeInt32LE(pages.length - 1, offset);
   return bytes;
 };
-const mixed = combine(input, withImages([records[0]]), withImages([records[1]]));
+const mixed = combine(input, withRecords([records[0]]), withRecords([records[1]]));
 checkResult(subset(mixed, [0]), "dxf", 1);
 const pickedBMP = readZip(subset(mixed, [1]).data);
 assert.deepEqual([...pickedBMP.keys()], ["Sheet_002.dxf", [...assets.keys()][0]]);
@@ -467,7 +531,7 @@ function rejected(data, lang, pattern) {
 }
 rejected(Buffer.from("not a drawing"), "ru", /[а-я].*SPLAN80/i);
 rejected(pair.subarray(0, -1), "en", /Sheet 2/i);
-rejected(withImages([image(pixel(0), 33 << 20)]), "en", /32 MiB/);
+rejected(withRecords([image(pixel(0), 33 << 20)]), "en", /32 MiB/);
 rejected(new Uint8Array((16 << 20) + 1), "en", /16 MiB/);
 pair.writeInt32LE(100, offset);
 rejected(pair, "en", /101.*100/);
@@ -529,10 +593,10 @@ assert.match(entities(indicator.data), /Светодиод жёлтый/);
 assert.ok(withoutFrame(input, undefined).error);
 const frameImage = Buffer.from(records[0]);
 frameImage[23] = 1;
-const emptyCopy = withImages([frameImage]);
+const emptyCopy = withRecords([frameImage]);
 assert.ok(withoutFrame(emptyCopy, [0]).error);
 assert.ok(withoutFrame(combine(input, emptyCopy), [0,1]).error);
-const partial = withImages([frameImage, records[1]]);
+const partial = withRecords([frameImage, records[1]]);
 const cleanZip = readZip(withoutFrame(combine(input, partial), [1,0]).data);
 assert.deepEqual([...cleanZip.keys()], ["Sheet_002.dxf", "Sheet_001.dxf", [...assets.keys()][1]]);
 assert.equal(inspect(cleanZip.get("Sheet_002.dxf")).images, 1);

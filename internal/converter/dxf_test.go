@@ -117,3 +117,95 @@ func TestTextSpanCombiningSequences(t *testing.T) {
 		}
 	}
 }
+
+func TestTextSpanScriptBoundaries(t *testing.T) {
+	for _, tc := range []struct {
+		prefix int
+		tail   string
+	}{
+		{124, "\u1100\u1161\u11ab"},
+		{124, "\uac00\u11ab"},
+		{123, "क्ष"},
+		{123, "\U0001f1f7\U0001f1fa"},
+		{124, "a\u200c"},
+		{124, "\u0600١"},
+		{124, "ｶﾞ"},
+		{124, "กำ"},
+		{124, "ກຳ"},
+		{122, "क्\u093cष"},
+		{124, "\u0d4eക"},
+		{123, "ផ្ឯ"},
+		{123, "\U00016d63\U00016d68"},
+	} {
+		prefix := strings.Repeat("X", tc.prefix)
+		spans := textSpans(prefix + tc.tail)
+		if len(spans) != 2 || spans[0] != prefix || spans[1] != tc.tail {
+			t.Fatalf("split cluster %q: %q", tc.tail, spans)
+		}
+	}
+	first := strings.Repeat("X", 121) + "🇷🇺"
+	if spans := textSpans(first + "🇨🇳"); len(spans) != 2 || spans[0] != first || spans[1] != "🇨🇳" {
+		t.Fatalf("flags must split between pairs: %q", spans)
+	}
+}
+
+func TestTextSpanOversizedCluster(t *testing.T) {
+	s := "A" + strings.Repeat("\u0308", 300) + "R1"
+	spans := textSpans(s)
+	if len(spans) != 3 || strings.Join(spans, "") != s {
+		t.Fatalf("lost part of an oversized cluster: %q", spans)
+	}
+	for _, span := range spans {
+		if len(span) > textTagBytes || 2*len(utf16.Encode([]rune(span))) > textTagBytes {
+			t.Fatalf("oversized span: %q", span)
+		}
+	}
+}
+
+func TestLabelWidth(t *testing.T) {
+	for _, pair := range [][2]string{
+		{"Ёмкость", "Е\u0308мкость"}, {"Й", "И\u0306"}, {"Δt", "Δt\u20d7"},
+		{"Í", "I\u0301"}, {"İ", "I\u0307"}, {"Ŵ", "W\u0302"}, {"ấ", "a\u0302\u0301"},
+		{"X\u037e", "X;"}, {"কো", "ক\u09c7\u09be"}, {"ஔ", "ஒ\u0bd7"}, {"\u0ccb", "\u0cc6\u0cc2\u0cd5"},
+		{"\U00011383", "\U00011382\U000113c9"}, {"\U00016d6a", "\U00016d63\U00016d67\U00016d67"},
+		{"안전", "안전"}, {"⚠", "⚠️"}, {"ق", "قُ"}, {"X1", "\u2066X\u200d1\u2069"},
+	} {
+		if textWidth(pair[0]) != textWidth(pair[1]) {
+			t.Errorf("different advances: %q vs %q", pair[0], pair[1])
+		}
+	}
+	if textWidth("\u0308") <= 0 || textWidth("का") <= textWidth("क") {
+		t.Error("isolated marks and spacing vowels need a baseline")
+	}
+}
+
+func TestLibreFont(t *testing.T) {
+	for _, s := range []string{"R1 4,7 кОм ±5% Герц №", "ІЇЄҐ ΩΩ µμ φ Φ Δ∆ ⌀Ø∅ ℃", "XT1:2 I₁ P=I²·R"} {
+		if missingLibreGlyph.MatchString(s) {
+			t.Errorf("unexpected glyph warning for %q", s)
+		}
+	}
+	for _, s := range []string{"24 V ⎓", "PE ⏚", "→", "ϕ", "Е\u0308", "電源", "🔧"} {
+		if !missingLibreGlyph.MatchString(s) {
+			t.Errorf("missing glyph not reported for %q", s)
+		}
+	}
+}
+
+func TestLibreFontWarning(t *testing.T) {
+	for _, libre := range []bool{false, true} {
+		d := testDrawing(t, fixtureLabel(3, "24 В ⎓"), fixtureLabel(3, "⏚"), fixtureLabel(3, "R1 10 кОм"))
+		d.libreCAD = libre
+		d.sheet.Items[1].Hidden = true
+		if err := d.emit(io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		want := 0
+		if libre {
+			want = 1
+		}
+		if got := d.warnings[d.lang.tr(msgLibreGlyph)]; got != want || !strings.Contains(d.ent.String(), "24 В ⎓") {
+			t.Fatalf("libre=%v: warning count %d, wanted %d and verbatim text", libre, got, want)
+		}
+	}
+}

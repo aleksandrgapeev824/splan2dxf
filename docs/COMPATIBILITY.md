@@ -38,6 +38,8 @@ Version 1.2.1 converted eight public SPL8 files into 24 DXF sheets. We compared 
 
 Before conversion, select the **LibreCAD** checkbox in the browser or pass `--librecad` on the command line. This optional mode gives all TEXT labels one shared style, `lc_opengost-ar`. The PDF then showed `+5 В`, `Ключ`, `Красный` and `330 Ω` correctly. Bold and italic distinctions are lost. The four custom dash and dot patterns use the names DASHED2, DASHED, DOT2 and DOT. Dash lengths depend on the CAD reader. Check that the font is available and review spacing and symbols before printing.
 
+**Missing symbols.** Check the output in print preview. The [stock font](https://github.com/LibreCAD/LibreCAD/blob/v2.2.1.7/librecad/support/fonts/lc_opengost-ar.lff) in 2.2.0.2 and 2.2.1.7 contains Ω, µ, μ, ⌀ and ±. It lacks ⏚, ⎓ and →. In LibreCAD mode the converter warns about visible labels outside this repertoire and preserves their text. A replacement font may cover a different set. The browser can use several fallback fonts in one line.
+
 To repeat the print check, run these commands from the repository root with a fresh output directory. Inspect `check/demo.pdf`.
 
 ```sh
@@ -87,6 +89,8 @@ python verification/check_gdal.py
 **Печать в LibreCAD.** LibreCAD 2.2.0.2 в Debian создал PDF для каждого из 24 листов. В PDF вошли все 13 изображений. При печати [demo.dxf](../examples/demo.dxf) с настройками по умолчанию вместо кириллицы и Ω появились ромбы.
 
 Перед конвертацией поставьте флажок **LibreCAD** в браузере или добавьте параметр `--librecad` в командной строке. Этот режим включается по выбору и задаёт всем надписям TEXT общий стиль `lc_opengost-ar`. В полученном PDF правильно отображались `+5 В`, `Ключ`, `Красный` и `330 Ω`. Различия между обычным, полужирным и курсивным начертаниями исчезают. Для штриховых и точечных линий используются имена DASHED2, DASHED, DOT2 и DOT. Длина штриха зависит от САПР. Перед печатью проверьте наличие шрифта, интервалы и символы.
+
+**Пропущенные знаки.** В [штатном шрифте](https://github.com/LibreCAD/LibreCAD/blob/v2.2.1.7/librecad/support/fonts/lc_opengost-ar.lff) версий 2.2.0.2 и 2.2.1.7 есть Ω, µ, μ, ⌀ и ±. Знаков ⏚, ⎓ и → в нём нет. В режиме LibreCAD конвертер предупредит о недостающих символах в видимых надписях и сохранит исходный текст. Проверьте лист перед печатью. Браузер может подставить несколько шрифтов в одной строке, а в САПР такую замену иногда приходится делать вручную.
 
 Для повторной проверки запустите эти команды из корня проекта. Используйте новую папку для результата и откройте `check/demo.pdf`.
 

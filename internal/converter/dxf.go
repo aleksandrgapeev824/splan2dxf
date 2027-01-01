@@ -14,8 +14,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 )
 
 //go:embed drawing.in
@@ -251,71 +249,6 @@ func (d *drawing) collection(o *Item, part bool) error {
 	return nil
 }
 
-func measure(ch rune) float64 {
-	switch {
-	case strings.ContainsRune("1iIl .,:;!|'", ch):
-		return .281
-	case strings.ContainsRune("MWЖШЩЮФ", ch):
-		return .60
-	case strings.ContainsRune("()-/", ch):
-		return .31
-	case unicode.IsLower(ch):
-		return .37
-	}
-	return .425
-}
-
-// AcDbText::setTextString documents a 256-byte maximum. Keep both the
-// UTF-8 group 1 value and its UTF-16 representation below that threshold,
-// including control escapes. Spans remain editable on one FIT baseline.
-const textTagBytes = 250
-
-var escapeLabel = strings.NewReplacer("^", "^ ", "%%", "%%%%%%")
-
-func textSpans(s string) []string {
-	var spans []string
-	start, bytes8, bytes16 := 0, 0, 0
-	cluster, prefix8, prefix16 := 0, 0, 0
-	var prev rune
-	for i, ch := range s {
-		n8, n16 := utf8.RuneLen(ch), 2
-		switch {
-		case ch > 0xffff:
-			n16 = 4
-		case ch == '^':
-			n8, n16 = 2, 4
-		case ch == '%' && ((i > 0 && s[i-1] == '%') || (i+1 < len(s) && s[i+1] == '%')):
-			// A literal percent pair is represented by six percent signs.
-			n8, n16 = 3, 6
-		}
-		// Keep a base character and its combining marks together when
-		// possible, including common emoji sequences and formula escapes.
-		joined := unicode.IsMark(ch) || ch == 0x200d || prev == 0x200d || prev == '^' || (ch >= 0x1f3fb && ch <= 0x1f3ff)
-		if !joined {
-			cluster, prefix8, prefix16 = i, bytes8, bytes16
-		}
-		if bytes8+n8 > textTagBytes || bytes16+n16 > textTagBytes {
-			if cluster <= start || bytes8-prefix8+n8 > textTagBytes || bytes16-prefix16+n16 > textTagBytes {
-				cluster, prefix8, prefix16 = i, bytes8, bytes16
-			}
-			spans = append(spans, s[start:cluster])
-			start, bytes8, bytes16 = cluster, bytes8-prefix8, bytes16-prefix16
-			prefix8, prefix16 = 0, 0
-		}
-		bytes8 += n8
-		bytes16 += n16
-		prev = ch
-	}
-	return append(spans, s[start:])
-}
-
-func textWidth(s string) (units float64) {
-	for _, ch := range s {
-		units += measure(ch)
-	}
-	return units
-}
-
 func (d *drawing) text(o *Item) error {
 	layer := "SP_TEXT"
 	switch o.Kind {
@@ -351,6 +284,9 @@ func (d *drawing) text(o *Item) error {
 		if strings.ContainsAny(s, "\x00\n\r") {
 			return fmt.Errorf(d.lang.tr(msgNewline), o.Pos)
 		}
+		if d.libreCAD && !o.Hidden && missingLibreGlyph.MatchString(s) {
+			d.warn(d.lang.tr(msgLibreGlyph))
+		}
 		x, length, cell, offset := 0., width, ht, 0.
 		if o.Kind == 10 {
 			cell = float64(i32(o.Attr, 5)) / 10
@@ -385,7 +321,9 @@ func (d *drawing) text(o *Item) error {
 		start, units, used := p, 0., 0.
 		if len(spans) > 1 {
 			d.warn(d.lang.tr(msgSplitLabel))
-			units = textWidth(s)
+			for _, span := range spans {
+				units += textWidth(span)
+			}
 		}
 		for i, span := range spans {
 			end := q

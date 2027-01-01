@@ -4,6 +4,7 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
+from text_roundtrip import check_languages
 from xlsx import check_archive, serve
 
 
@@ -62,6 +63,7 @@ def main():
             errors = []
             tab.on("pageerror", lambda error: errors.append(str(error)))
             check_viewer(tab, base)
+            check_languages(tab, base)
             assert not errors, errors
             print(f"PASS  {args.engine} {browser.version}, 320 px, A4, Cyrillic search and DXF sheets 3,1")
         finally:
