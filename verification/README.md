@@ -129,6 +129,34 @@ The script checks text and anchor positions before correcting the known degrees/
 
 Скрипт сверяет текст и координаты привязки, затем исправляет поворот только при подтверждённой путанице градусов и радиан. Из объектов с метками конвертера строит грани узлов, стрелок и простых многоугольных заливок. При неоднозначных надписях, сплайнах, картинках, масках или зеркальном тексте останавливается. Скрытые элементы пропускает с предупреждением. Группы, компоновки и электрические связи не переносит. Проверялась геометрия без отрисовки. Перед использованием сверьте типы линий, цвета, интервалы надписей и печать.
 
+### One numeric correction · Правка одного номинала
+
+**Beta, Debian 13, FreeCAD 1.0.0.** In our A4 test the FreeCAD C++ path `Import.writeDXFObject(doc.Objects, path, 14, False)` produced identical files before and after changing R1. Both contained zero TEXT entities. [This helper](freecad_text.py) copies the original splan2dxf DXF and changes one TEXT value. Use a fresh folder and a trusted export. Edit only `job/edit.FCStd`, save it, then close FreeCAD. Keep the other files in `job` unchanged.
+
+**Бета для Debian 13 и FreeCAD 1.0.0.** В опыте с А4 экспорт через `Import.writeDXFObject` до и после замены номинала дал одинаковые файлы. Исчезли все 66 надписей. [Скрипт](freecad_text.py) переносит правку в копию исходного DXF. Возьмите свой экспорт из splan2dxf и свободное имя папки.
+
+```sh
+/usr/bin/python3 -I verification/freecad_text.py start examples/indicator.dxf job
+```
+
+In `job/edit.FCStd`, set the upper resistor's **Text** property to `470` and save. The other two labels should still read `330`.
+
+Откройте только `job/edit.FCStd`. У верхнего резистора R1 замените `330` на `470` в свойстве **Text**. Сохраните FCStd и закройте FreeCAD. Оставьте остальные файлы в папке без изменений.
+
+```sh
+/usr/bin/python3 -I verification/freecad_text.py apply job result.dxf
+```
+
+Use one unambiguous label on `SP_TEXT` or `SP_VALUE`. Keep the digit count (1–16) and any unit suffix, e.g. `330 Ω` → `470 Ω`. Check text spacing and update the parts list and sPlan project separately. An unchanged drawing yields an exact copy. Existing output files are never overwritten.
+
+Допускается одна надпись на слое `SP_TEXT` или `SP_VALUE` с однозначным положением. Сохраните число цифр (1–16) и единицу измерения, например `330 Ω` → `470 Ω`. Проверьте ширину надписи, отдельно поправьте перечень элементов и проект sPlan. Без правок получится побайтная копия DXF. Скрипт откажется перезаписывать файл.
+
+[Local regression test / Локальная проверка](test_freecad_text.py)
+
+```sh
+/usr/bin/python3 -I verification/test_freecad_text.py examples
+```
+
 ## A4 · QElectroTech
 
 With ezdxf installed, pass the directory containing `splan8.py` and `splan_analysis.py` from [QElectroTech, revision 53014f4][qet]. The test reads [indicator.spl8](../examples/indicator.spl8) with QET and checks the matching DXF for geometry, lineweights, labels and groups. The tolerance is 0.00001 mm. The eight nets with terminals are checked in the source schematic only.
