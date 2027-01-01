@@ -112,6 +112,55 @@ func TestLegacy7CodePageEvidence(t *testing.T) {
 	}
 }
 
+func TestLegacy7ShortMeasurements(t *testing.T) {
+	for _, tc := range []struct{ title, label, encoding, want string }{
+		{"1", "5 \xc2", "1251", "5 В"},
+		{"1", "+12\xc2", "1251", "+12В"},
+		{"1", "0,5\xa0\xec\xc0", "1251", "0,5\u00a0мА"},
+		{"1", "R1 = 100 \xce\xec", "1251", "R1 = 100 Ом"},
+		{"1", "24 \xc2 DC", "1251", "24 В DC"},
+		{"1", "50 \xc2 \xb15%", "1251", "50 В ±5%"},
+		{"1", "15 \xc2 / 3 \xc0", "1251", "15 В / 3 А"},
+		{"1", "230 \xc2 50 \xc3\xf6", "1251", "230 В 50 Гц"},
+		{"1", "5 \xc2ge/1", "1252", "5 Âge/1"},
+		{"1", "\xc2\xf5\xb3\xe4", "1251", "Вхід"},
+		{"1", "\xc4\xb3\xff", "1251", "Дія"},
+		{"1", "5 \xd8", "1252", "5 Ø"},
+		{"1", "2 \xc0", "1252", "2 À"},
+		{"1", "\xc2", "1252", "Â"},
+		{"1", "\xd8\xb2\xd7", "1252", "Ø²×"},
+		{"1", "5 \xc2ge", "1252", "5 Âge"},
+		{"Gr\xf6\xdfe", "5 \xc2", "1252", "5 Â"},
+	} {
+		p := mustRead7(t, project7(page7(tc.title, label7(3, tc.label))))[0]
+		if p.LegacyEncoding != tc.encoding || p.Items[0].Lines[0] != tc.want {
+			t.Errorf("label %x: got CP%s %q, want CP%s %q", tc.label, p.LegacyEncoding,
+				p.Items[0].Lines[0], tc.encoding, tc.want)
+		}
+	}
+}
+
+func TestLegacy7UnitIsWeakProjectEvidence(t *testing.T) {
+	unit := page7("A", label7(3, "5 \xc2"))
+	west := page7("B", label7(3, "Gr\xf6\xdfe"))
+	for _, raw := range [][]byte{project7(unit, west), project7(west, unit)} {
+		for _, p := range mustRead7(t, raw) {
+			if p.LegacyEncoding != "1252" {
+				t.Fatal("a short unit overrode a Western word")
+			}
+		}
+	}
+	raw := project7(unit)
+	pages, err := english.parseLegacy7WithEncoding(raw, splMaxInput, 1, splMaxDecoded, "1252")
+	if err != nil || pages[0].Items[0].Lines[0] != "5 Â" {
+		t.Fatalf("manual selection must override numeric evidence: %v", err)
+	}
+	hidden := bytes.Replace(part7(), string7("24 V"), string7("5 \xc2"), 1)
+	if mustRead7(t, project7(page7("A", hidden)))[0].LegacyEncoding != "1252" {
+		t.Fatal("a hidden short unit changed the visible drawing")
+	}
+}
+
 func TestLegacy7Junctions(t *testing.T) {
 	dot := func(flag byte, width, style int) []byte {
 		return fixtureJoin([]byte{8, flag, 0}, fixtureInt(width), fixtureInt(0), fixtureInt(style), make([]byte, 9), fixtureFloats(100, 200))

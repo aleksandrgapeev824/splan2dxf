@@ -329,6 +329,66 @@ def verify_cad_samples(exe, root):
     print("PASS  DXF terminals 34 and 102 mm, R1 gap 5 mm, A4 groups and 66 SVG labels")
 
 
+def verify_legacy_text(exe, root):
+    """Use separate SPL7 projects so a longer word cannot mask a short-label error."""
+    def run(name, code, labels, *, mode="auto", title="1", ambiguous=()):
+        src, dst = root / ("input-" + name), root / ("output-" + name)
+        src.mkdir()
+        cases = list(labels) + list(ambiguous)
+        sources = [legacy7_project((title, s), encoding="cp" + code) for s in cases]
+        for i, data in enumerate(sources):
+            (src / f"{i}.spl7").write_bytes(data)
+        subprocess.run([exe, "--quiet", "--encoding", mode, "-o", dst, src], cwd=root,
+                       check=True, capture_output=True, timeout=60)
+        hits = 0
+        for i, label in enumerate(cases):
+            check((src / f"{i}.spl7").read_bytes() == sources[i], "SPL7 input changed")
+            _, items = read_dxf(dst / f"{i}.dxf", sources[i])
+            # Read raw TEXT spans, undoing the escape for a literal caret.
+            got = "".join(e.dxf.text.replace("^ ", "^") for e in items if e.dxftype() == "TEXT")
+            if got == label:
+                hits += 1
+            else:
+                # Track uncertain cases without requiring a wrong guess forever.
+                check(i >= len(labels) and got == label.encode("cp1251").decode("cp1252"),
+                      f"SPL7 {mode} expected {label!r}, got {got!r}")
+        print(f"PASS  SPL7 {name} exact matches {hits}/{len(cases)} ({len(ambiguous)} ambiguous cases)")
+
+    # Ascending ASCII contains <=>, which denotes an sPlan text variable.
+    raw = bytes(range(126, 31, -1)) + bytes(range(128, 256))
+    for code, invalid in (("1251", b"\x98"), ("1252", b"\x81\x8d\x8f\x90\x9d")):
+        label = bytes(n for n in raw if n not in invalid).decode("cp" + code)
+        run(code, code, [label], mode=code)
+        for value in invalid:
+            src = root / f"undefined-{code}-{value}.spl7"
+            src.write_bytes(legacy7_project(("1", "X!Y")).replace(b"X!Y", b"X" + bytes([value]) + b"Y"))
+            result = subprocess.run([exe, "--quiet", "--encoding", code, src], cwd=root,
+                                    capture_output=True, timeout=30)
+            check(result.returncode == 1 and not src.with_suffix(".dxf").exists(), "Undefined byte accepted")
+    print("PASS  SPL7 explicit 1251/1252 maps, 440 printable bytes and six undefined bytes")
+
+    short = ("5 В|+12В|-15 В|230 В|24 В~|380 В AC|2 мА|250 мА|10 мВ|12 кВ|1 нФ|5 пФ|2 мкФ|4,7 мГн|100 Гц|"
+             "5 Вт|1 кВт|100 Ом|4,7 кОм|1 МОм|3 В, 5 мА|R1 = 1 Ом|U1=12В|33 мкГн|±12В|1 МГц|1 кГц|"
+             "HL1|0 В|24 В DC|АКБ|УЗО|ВЫХ|50 В ±5%|15 В / 3 А").split("|")
+    ambiguous = "0,5 А|№ 1|№5|8 МБ|12 АС|ПУ|БП|ПЭ|Л1|К1|В1|Р1|ВД1|КЗ|ИП".split("|")
+    run("short", "1251", short, ambiguous=ambiguous)
+    run("titled", "1251", short + ambiguous, title="Схема")
+    run("western-units", "1252", (
+        "µA|µF|10 µF|±10 µA|2,2 µH|1 µOhm|100 kOhm|20 mA|5 V|230 V~|30 °C|50 Hz|12 V DC|1,5 mm²|35 mm²|"
+        "2 × 2,5 mm²|30 m³/h|Ø 2 mm|Ø16|5 Ø|12 Å|2 À|0,2 A|180°|1 kW|120³|25° ±5°|230–250 V|10 %|"
+        "½ W|¼ W|3 × 2 A|L1|U1|K1|PC1|5 V ±10 %|Schütz 5 A").split("|"))
+    run("cyrillic", "1251", (
+        "Питание|Напряжение|Потенциометр|Ёмкость|Ключ замкнут|АЦП1|Лічильник|Вхід|Вихід|Нагрів|Живлення|"
+        "Запобіжник|Ґвинт|Її реле|Захранване|Изход|Прекъсвач|Съединител|Уваход|Выхад|Рэзістар|Фільтр|"
+        "Сілкаванне|Прекидач|Улаз|Напајање|Излаз|Љубичаста|Прекинувач|Влез|Заземјување|Напојување").split("|"))
+    run("western", "1252", (
+        "Größe|Prüfspannung|Netzgerät|Übertrager|Anschlüsse|Außenleiter|Öffner|Sélecteur|Éclairage|"
+        "Régulateur|Sortie réglée|Chaîne|Équipotentiel|Délai|Supply|Frequency|Series|Open circuit|"
+        "Temperature|Relay|Tensión|Protección|Línea|Potenciómetro|Señal|Energía|Tensão|Proteção|Conexão|"
+        "Saída|Alimentação|Tensione|Polarità|Continuità|Capacità|Unità|Förstärkare|Strömförsörjning|"
+        "Frekvens|Strömbrytare|Strøm|Spenning|Voltmåler|Bryter|Þrýstingur|Rafhlaða|Straumur|Öryggi").split("|"))
+
+
 def verify_powershell(exe, root):
     """Run the German quick start in the extracted folder, suppressing the GUI dialog."""
     check(exe.name == "SPlan8ToDXF.exe", "Expected the packaged Windows executable")
@@ -358,6 +418,7 @@ def main():
         root = Path(folder)
         if options.powershell:
             verify_powershell(exe, root)
+        verify_legacy_text(exe, root)
         good = dict(valid())
         bad = dict(malformed())
         src = root / "inputs"

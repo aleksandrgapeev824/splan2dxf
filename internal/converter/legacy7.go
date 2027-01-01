@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"strings"
+	"unicode"
 )
 
 const signature7 = "\x07SPLAN70"
@@ -21,6 +22,7 @@ type legacy7Reader struct {
 type legacy7Evidence struct {
 	cyrillic    bool
 	westernWord bool
+	unit        bool
 	nonASCII    bool
 	only1251    bool
 	only1252    bool
@@ -80,8 +82,9 @@ func (l language) parseLegacy7WithEncoding(data []byte, maxInput, maxSheets, max
 		case !r.nonASCII && !titles.nonASCII:
 			r.cyrillic = r.hidden.cyrillic
 		case !r.cyrillic && !r.westernWord:
-			// A sheet title can disambiguate short units such as 5 В.
-			r.cyrillic = titles.cyrillic
+			// A numeric unit is a weak hint. Accented Western words in
+			// the drawing or a title take precedence over this hint.
+			r.cyrillic = titles.cyrillic || (r.unit && !titles.westernWord)
 		}
 		encoding = "1252"
 		if r.cyrillic {
@@ -357,10 +360,53 @@ func (r *legacy7Reader) encoded(b []byte) string {
 	return string(b)
 }
 
+// A short unit in a visible measurement can be the only non-ASCII
+// word in a project. Check the end of the measurement, with an AC/DC
+// suffix. A standalone identifier or an isolated accent is insufficient.
+func legacy7Unit(s string) bool {
+	s = strings.TrimRight(s, " \t~")
+	if strings.HasSuffix(s, " AC") || strings.HasSuffix(s, " DC") {
+		s = strings.TrimRight(s[:len(s)-3], " \t")
+	}
+	i := len(s)
+	for i > 0 && s[i-1] >= 0xc0 {
+		i--
+	}
+	n := len(s) - i
+	if n == 0 || n > 2 {
+		return false
+	}
+	var unit [2]rune
+	for j := 0; j < n; j++ {
+		unit[j] = 'А' + rune(s[i+j]-0xc0)
+	}
+	for i > 0 && (s[i-1] == ' ' || s[i-1] == '\t' || s[i-1] == 0xa0) {
+		i--
+	}
+	if i == 0 || s[i-1] < '0' || s[i-1] > '9' {
+		return false
+	}
+	// Exclude А: its byte also spells À in Western text.
+	switch string(unit[:n]) {
+	case "В", "мВ", "кВ", "мА", "кА", "Вт", "Ом", "Гц", "Гн", "нФ", "пФ", "мФ":
+		return true
+	}
+	return false
+}
+
+// An inner letter such as і in Вхід may be stored below 0xC0. Its
+// Western interpretation (³) alone is not evidence. Require letters on
+// both sides and exclude the Western multiplication and division signs.
+func legacy7InnerLetter(s string, i int) bool {
+	v := s[i]
+	letter := func(b byte) bool { return b >= 0xc0 && b != 0xd7 && b != 0xf7 }
+	return v >= 0x80 && v < 0xc0 && i > 0 && i+1 < len(s) &&
+		letter(s[i-1]) && letter(s[i+1]) && unicode.Is(unicode.Cyrillic, eastern7[v-0x80])
+}
+
 // SPLAN70 has no code page marker. Collect evidence separately for labels,
-// sheet names and hidden text. Ignore
-// hyperlinks, old contents of fixed buffers, or library metadata. Choose a
-// single code page for all sheets. Short ambiguous names can be overridden.
+// sheet names and hidden text. Ignore hyperlinks, old contents of fixed
+// buffers and library metadata. Choose a single code page for all sheets.
 func (r *legacy7Evidence) consider(s string) {
 	latin := func(v byte) bool { return 'a' <= v && v <= 'z' || 'A' <= v && v <= 'Z' }
 	run := 0
@@ -373,7 +419,7 @@ func (r *legacy7Evidence) consider(s string) {
 				r.only1252 = r.only1252 || eastern7[v-0x80] == '�'
 			}
 		}
-		if v >= 0xc0 || v == 0xa8 || v == 0xb8 {
+		if v >= 0xc0 || v == 0xa8 || v == 0xb8 || legacy7InnerLetter(s, i) {
 			if (i > 0 && latin(s[i-1])) || (i+1 < len(s) && latin(s[i+1])) {
 				r.westernWord = true
 			}
@@ -384,6 +430,17 @@ func (r *legacy7Evidence) consider(s string) {
 		} else {
 			run = 0
 		}
+	}
+	if !r.cyrillic && !r.westernWord && !r.unit && r.nonASCII {
+		// A rating may precede a tolerance (± is 0xb1) or another
+		// measurement, as in 50 В ±5% or 15 В / 3 А.
+		for i := 0; i < len(s); i++ {
+			if (s[i] == 0xb1 || s[i] == '/') && legacy7Unit(s[:i]) {
+				r.unit = true
+				return
+			}
+		}
+		r.unit = legacy7Unit(s)
 	}
 }
 

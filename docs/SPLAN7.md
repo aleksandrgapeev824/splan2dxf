@@ -6,7 +6,9 @@
 
 **Beta since v1.5.0.** Drop one `.spl7` into [the viewer](https://oopssec.github.io/splan2dxf/spl8-viewer/) or the offline `SPlanViewer.html`. For batches, the Windows app accepts folders containing both `.spl7` and `.spl8`. A failed input does not cancel the other projects. The original EXE name is unchanged so existing shortcuts still work.
 
-**Text.** These drawings use single-byte strings. The reader picks one encoding per project. It checks for bytes unique to one supported encoding, then looks for runs of three likely Cyrillic letters. Sheet names can help with short labels. Hidden text can break a tie when everything visible is ASCII. Short units, mixed languages and accented words can still be ambiguous. Check a known word, the sheet title and a component value. Change the encoding in the viewer to regenerate the DXF. Desktop examples follow.
+**Text.** These drawings use single-byte strings. The reader picks one encoding per project. It checks for bytes unique to one supported encoding, then looks for runs of three likely Cyrillic letters. An internal letter like **і** in **Вхід** counts in this run. Sheet names can help with short labels. Hidden text can break a tie when everything visible is ASCII.
+
+A number followed by a short Cyrillic unit at the end of a visible label or before `±` or `/`, as in `50 В ±5%`, `10 мА` or `100 Ом`, can indicate Windows-1251. Accented Western words in the labels or sheet names take precedence over this hint. A single `А` is ambiguous. The bytes for `2 А` in Windows-1251 also read as `2 À` in Windows-1252. Check a known word, the sheet name and a component value. If the result is wrong, select the encoding in the viewer to regenerate the DXF or use the desktop command below. Other code pages and mixed encodings are unsupported.
 
 ```bat
 SPlan8ToDXF.exe --encoding 1251 "Cyrillic.spl7"
@@ -22,7 +24,9 @@ Check line ends, arcs, masks, fonts and junctions against the original before pr
 
 **Бета-версия с 1.5.0.** Перетащите один `.spl7` в [просмотрщик](https://oopssec.github.io/splan2dxf/ru/otkryt-spl8/) или откройте автономный `SPlanViewer.html`. Для массовой конвертации в Windows можно перетащить на EXE папку, где лежат и `.spl7`, и `.spl8`. Ошибка в одном проекте не остановит остальные. Имя EXE сохранено для совместимости с ярлыками.
 
-**Кодировка.** Строки в этих файлах однобайтовые. Программа выбирает одну кодировку на проект. Сначала ищет байты, допустимые лишь в одной из двух кодировок, затем последовательности из трёх предполагаемых кириллических букв. При коротких надписях помогает имя листа. Если весь видимый текст состоит из ASCII, учитываются скрытые подписи. В смешанных надписях, коротких единицах и словах с диакритикой возможны ошибки. Сверьте знакомое слово, имя листа и номинал. При смене кодировки над схемой DXF создаётся заново.
+**Кодировка.** Строки в этих файлах однобайтовые. Программа выбирает одну кодировку на проект. Сначала ищет байты, допустимые лишь в одной из двух кодировок, затем последовательности из трёх предполагаемых кириллических букв. Учитываются и буквы внутри слова, например **і** в украинском **Вхід**. При коротких надписях помогает имя листа. Если весь видимый текст состоит из ASCII, учитываются скрытые подписи.
+
+Число с единицей измерения в конце видимой подписи или перед знаком `±` либо `/`, например `50 В ±5%`, `10 мА` или `100 Ом`, может указывать на Windows-1251. Западные слова с диакритикой в надписях или названиях листов важнее этой подсказки. Одиночная буква `А` неоднозначна. Строки `2 А` в Windows-1251 и `2 À` в Windows-1252 записаны одинаковыми байтами. Сверьте знакомое слово, название листа и номинал. Если текст искажён, укажите кодировку в просмотрщике для повторного экспорта DXF или в командной строке. Другие кодовые страницы и сочетания разных кодировок не поддерживаются.
 
 ```bat
 SPlan8ToDXF.exe --encoding 1251 "Плата.spl7"
