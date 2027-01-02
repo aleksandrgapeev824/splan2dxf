@@ -74,12 +74,15 @@
         <input type="file" accept=".dxf" id="second-dxf" hidden>
         <button id="compare-dxf" class="primary" hidden>{compare_dxf}</button>
         {dxf_samples}
+        <button type="button" id="letters">{letters}</button>
+        <button type="button" id="font-example">{font_example}</button>
       </div>
       <noscript>{noscript}</noscript>
       <div aria-live="polite" aria-atomic="true">
         <p id="dxf-status"></p>
         <div id="dxf-results" hidden>
           <div id="dxf-reference" hidden></div>
+          <div id="dxf-reading" hidden></div>
           <div id="dxf-content" hidden></div>
           <div id="dxf-comparison" hidden data-same="{dxf_same}" data-changed="{dxf_changed}"></div>
           <ul id="dxf-types" aria-label="{type_changes}" hidden></ul>

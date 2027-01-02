@@ -79,10 +79,27 @@ for (const [name, raw] of Object.entries(edits)) {
   report.content[name] = {changes, paired, unmatched, skipped, incompatible, movement:items[0]?.moved};
   assert.equal(incompatible, name === "unit");
   if (incompatible) continue;
-  assert.equal(changes, ["resave","reversed"].includes(name) ? 0 : 1, name);
-  assert.equal(paired, 158);
-  assert.deepEqual(skipped, [4,4]);
+  if (name === "polygon") {
+    assert.equal(changes, 0);
+    assert.equal(paired, 161);
+    assert.deepEqual(skipped, [0,1]);
+    assert.deepEqual(unmatched, [1,0]);
+    continue;
+  }
+  assert.equal(changes, ["resave","reversed","arcs"].includes(name) ? 0 : 1, name);
+  assert.equal(paired, 162, name);
+  assert.deepEqual(skipped, [0,0]);
   assert.deepEqual(unmatched, [0,0]);
+  if (name === "junction" || name === "radius") {
+    const {before, after, moved} = items[0];
+    assert.deepEqual([before.kind, after.kind], ["HATCH", "HATCH"]);
+    assert.deepEqual(before.points, [[55,255]]);
+    assert.deepEqual(before.props, [0.75]);
+    assert.deepEqual(after.points, [[name === "junction" ? 56 : 55, 255]]);
+    assert.deepEqual(after.props, [name === "radius" ? 0.5 : 0.75]);
+    assert.equal(moved, name === "junction" ? 1 : 0);
+    report.content[name].radii = [before.props[0], after.props[0]];
+  }
   if (name === "terminal") assert.equal(items[0].moved, 1);
   if (name === "wire") assert.equal(items[0].moved, 0.3);
   if (name === "bend") assert.equal(items[0].moved, 0.4);

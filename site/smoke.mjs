@@ -586,12 +586,15 @@ console.log("PASS  DXF inventory, real WASM exports, spaces, blocks, units, dama
 
 // A CAD editor may strip XDATA, renumber handles or reverse an unchanged line.
 {
-  const snap = (body, unit = 4) => {
-    const data = Buffer.from("0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n" + unit +
-      "\n0\nENDSEC\n" + mini + body + tail);
+  const snapshot = data => {
     const result = {};
     inspect(data, {}, result);
     return result;
+  };
+  const snap = (body, unit = 4, version = "", tables = "") => {
+    const acad = version ? "9\n$ACADVER\n1\n" + version + "\n" : "";
+    return snapshot(Buffer.from("0\nSECTION\n2\nHEADER\n" + acad + "9\n$INSUNITS\n70\n" + unit +
+      "\n0\nENDSEC\n" + tables + mini + body + tail));
   };
   const line = (x,y) => "0\nLINE\n10\n" + x + "\n20\n0\n11\n" + y + "\n21\n0\n";
   const circle = (y,x=36) => "0\nCIRCLE\n10\n" + x + "\n20\n" + y + "\n40\n1.5\n";
@@ -609,6 +612,72 @@ console.log("PASS  DXF inventory, real WASM exports, spaces, blocks, units, dama
   assert.deepEqual(diff(circle(0,0), circle(10,10)).unmatched, [1,1]);
   // Conflicting fixed X and Y candidates must not be resolved by array order.
   assert.deepEqual(diff(terminals, circle(0,10) + circle(10,0)).unmatched, [2,2]);
+  // Filtering a point with two possible axes must not make its neighbour unique.
+  assert.deepEqual(diff(circle(1,0) + circle(2,0), circle(3,0) + circle(2,4)).unmatched, [2,2]);
+  // An independent sheet without SPLAN8 metadata. The join between the arcs,
+  // edge order and traversal direction are not features of the filled dot.
+  const dot = (x,y,r=1.5,seam=0,ccw=1) => {
+    const arc = start => [72,2,10,x,20,y,40,r,50,start,51,(start+180)%360,73,ccw];
+    return [0,"HATCH",8,"SP_DOT",10,0,20,0,30,0,210,0,220,0,230,1,2,"SOLID",70,1,71,0,
+      91,1,92,1,93,2,...arc(seam),...arc((seam+180)%360),97,0,75,0,76,1,98,0,""].join("\n");
+  };
+  const mark = dot(-17,24);
+  const resaved = diff(mark, dot(-17,24,1.5,217.25,0));
+  assert.deepEqual([resaved.paired, resaved.changes, resaved.skipped], [1,0,[0,0]]);
+  assert.equal(diff(mark, dot(-15.75,24)).items[0].moved, 1.25);
+  assert.deepEqual(diff(mark, dot(-17,24,2)).items[0].after.props, [2]);
+  assert.deepEqual(diff(mark, circle(24,-17)).unmatched, [1,1]);
+  assert.equal(diff(mark + circle(24,-17), dot(-16,24) + circle(24,-16)).changes, 2);
+  assert.equal(diff(dot(0,0) + dot(10,10), dot(0,10) + dot(10,0)).ambiguous, 2);
+  assert.equal(diff(dot(0,1) + dot(0,2), dot(0,3) + dot(4,2)).ambiguous, 2);
+  const swapped = diff(dot(0,0,1) + dot(0,10,2), dot(0,0,2) + dot(0,10,1));
+  assert.deepEqual([swapped.changes, swapped.ambiguous, swapped.unmatched], [0,2,[2,2]]);
+  for (const bad of [
+    mark.replace("91\n1", "450\n1\n91\n1"), mark.replace("91\n1", "72\n2\n91\n1"),
+    mark.replace("SP_DOT", "SP_FILL"), mark.replace("SP_DOT", "SP_DOT\n60\n1"),
+    mark.replace("30\n0\n210", "30\n5\n210"), mark.replace("230\n1", "230\n-1"),
+    mark.replace("70\n1", "70\n0"), mark.replace("91\n1", "91\n2"),
+    mark.replace("92\n1", "92\n3"), mark.replace("93\n2", "93\n999999999"),
+    mark.replace("72\n2", "72\n1"), mark.replace("73\n1", "73\n0"),
+    mark.replace("40\n1.5", "40\n1"), mark.replace("-17", "-18"), dot(1,1,0),
+    mark.replace("51\n180", "51\n179"), mark.replace("50\n180\n51\n0", "50\n0\n51\n180"),
+    mark.replace("97\n0\n", ""), mark + "450\n1\n"
+  ]) assert.equal(snap(bad).skipped, 1);
+  console.log("PASS  Round HATCH dots, radius, shifted centres, ambiguous axes, unsupported fills");
+  const fill = points => [0,"HATCH",8,"SP_FILL",10,0,20,0,30,0,2,"SOLID",70,1,71,0,
+    91,1,92,3,72,0,73,1,93,points.length,...points.flatMap(([x,y]) => [10,x,20,y]),
+    97,0,75,0,76,1,98,0,""].join("\n");
+  const polygon = fill([[0,0],[5,0],[5,2],[2,2],[2,6],[0,6]]);
+  const shiftedFill = fill([[2,6],[2.3,2.4],[5,2],[5,0],[0,0],[0,6]]);
+  const movedFill = diff(polygon, shiftedFill);
+  assert.deepEqual([movedFill.paired, movedFill.changes, movedFill.items[0].moved], [1,1,0.5]);
+  assert.deepEqual(movedFill.items[0].focus, [[2,2],[2.3,2.4]]);
+  const gdal = points => fill([...points,points[0]]).replace("92\n3", "92\n2");
+  const rectangle = [[74,58],[94,58],[94,52],[74,52]];
+  const repeated = gdal(rectangle);
+  const alternate = gdal([...rectangle.slice(1),rectangle[0]]);
+  for (const other of [alternate, fill(rectangle)]) {
+    const control = diff(repeated, other);
+    assert.deepEqual([control.paired, control.changes, control.skipped], [1,0,[0,0]]);
+  }
+  const gdalEdit = diff(repeated, gdal([[75,58],...rectangle.slice(1)]));
+  assert.equal(gdalEdit.items[0].moved, 1);
+  assert.deepEqual(gdalEdit.items[0].focus, [[74,58],[75,58]]);
+  const sourceTag = "1001\nSPLAN8\n1071\n345\n1070\n2\n1000\nfill\n1070\n0\n";
+  const different = diff(polygon + sourceTag, dot(0,0,1) + sourceTag);
+  assert.deepEqual([different.unmatched, different.ambiguous], [[1,1],0]);
+  const ring = n => fill(Array.from({length:n}, (_,i) => [i,i*i]));
+  assert.equal(snap(ring(128)).skipped, 0);
+  assert.equal(snap(gdal(Array.from({length:128}, (_,i) => [i,i*i]))).skipped, 0);
+  for (const bad of [
+    ring(129), ring(2), fill([[1,1],[2,0],[1,1]]), polygon.replace("SP_FILL","SP_DOT"),
+    polygon.replace("91\n1","91\n2"), polygon.replace("72\n0","72\n1"),
+    polygon.replace("73\n1","73\n0"), polygon.replace("93\n6","93\n999999999"),
+    polygon.replace("93\n6","93\n5"), polygon.replace("93\n6","93\n6.5"),
+    polygon.replace("10\n5","20\n5"), polygon.replace("97\n0","97\n1"),
+    polygon.replace("98\n0\n",""), polygon + "450\n1\n"
+  ]) assert.equal(snap(bad).skipped, 1);
+  console.log("PASS  Closed HATCH paths, concave fills, centre collisions and incomplete boundaries");
   assert.equal(diff(text, label("R1",1)).changes, 1);
   assert.equal(diff(label("R1",1,1), label("R1",2,1)).changes, 0);
   assert.equal(diff(label("R1",1,5), label("R1",1,5,11)).items[0].moved, 1);
@@ -627,6 +696,244 @@ console.log("PASS  DXF inventory, real WASM exports, spaces, blocks, units, dama
     Array.from({length:20}, (_,i) => label("B",i)).join(""));
   assert.deepEqual([many.changes, many.items.length], [20,12]);
   console.log("PASS  DXF content, no XDATA, whitespace, Fit, duplicates, hidden and 3D records, bounds");
+
+  // A header edit and a physical unit conversion must not get the same
+  // advice. Neither permits normal XY matching across different units.
+  const bars = (scale=1, offset=0) => [[0,13],[15,18],[20,28]].map(([a,b])=>
+    line(offset+b*scale,offset+a*scale)).reverse().join("");
+  const mm = snap(bars()), inches = snap(bars(1/25.4,10),1);
+  for (const [a,b,kind,factor] of [
+    [mm,snap(bars(),1),"header",25.4], [mm,inches,"converted",1],
+    [mm,snap(bars(1/25.4)),"geometry",1/25.4], [mm,snap(bars(),6),"header",1000],
+    [mm,snap(bars(0.1),5),"converted",1], [mm,snap(bars(1000)),"geometry",1000]
+  ]) {
+    for (const [left,right,ratio] of [[a,b,factor],[b,a,1/factor]]) {
+      const d = compareContent(left,right);
+      assert.equal(d.incompatible,kind !== "geometry");
+      if (d.incompatible) assert.equal(d.paired,0);
+      assert.equal(d.scale.kind,kind);
+      assert.equal(d.scale.count,3);
+      assert.ok(Math.abs(d.scale.factor-ratio)<1e-10);
+    }
+  }
+  // GDAL writes open two-vertex paths. Some unit conversion libraries
+  // emit the +Z normal with a last-bit rounding error.
+  const roundedNormal = bars().replaceAll("0\nLINE\n","0\nLINE\n230\n0.9999999999999999\n");
+  const paths = bars().replaceAll("0\nLINE\n","0\nLWPOLYLINE\n90\n2\n70\n0\n")
+    .replaceAll("\n11\n","\n10\n").replaceAll("\n21\n","\n20\n");
+  assert.equal(compareContent(snap(roundedNormal),snap(paths,1)).scale.kind,"header");
+  assert.equal(snap(roundedNormal.replaceAll("0.9999999999999999","0.99")).rows.length,0);
+  assert.equal(snap(roundedNormal.replaceAll("0.9999999999999999","-1")).rows.length,0);
+  for (const other of [snap(bars(),0),snap(bars(),99),snap(bars(),8),snap(bars()),
+      snap(bars(2)),snap(bars(),"1\n9\n$INSUNITS\n70\n4\n9\n$INSUNITS\n70\n4"),
+      snap(bars()+line(1,4),1), snap(bars().replace("28","28.2"),1),
+      snap(paths.replaceAll("\n70\n0\n","\n70\n1\n"),1),big]) {
+    assert.equal(compareContent(mm,other).scale,undefined);
+  }
+  for (const set of [l,l+l,l.repeat(3),l+line(2,12)+line(5,15)]) {
+    assert.equal(compareContent(snap(set),snap(set,1)).scale,undefined);
+  }
+  for (const code of [0,99,65535,"1\n9\n$INSUNITS\n70\n4\n9\n$INSUNITS\n70\n4"]) {
+    const x = snap(bars(),code);
+    assert.ok(compareContent(x,x).incompatible);
+    assert.ok(compareContent(mm,x).incompatible);
+  }
+  assert.equal(compareContent(mm,snap(bars(),"4\n9\n$INSUNITS\n70\n4")).paired,3);
+  const measure = value => Buffer.from("0\nSECTION\n2\nHEADER\n9\n$MEASUREMENT\n70\n"+value+
+    "\n0\nENDSEC\n"+mini+bars()+tail);
+  assert.equal(inspect(measure(0)).imperialHint,true);
+  assert.equal(inspect(measure(1)).imperialHint,undefined);
+  assert.equal(inspect(measure("0\n9\n$INSUNITS\n70\n0")).imperialHint,true);
+  assert.equal(inspect(measure("0\n9\n$INSUNITS\n70\n0\n9\n$INSUNITS\n70\n4")).imperialHint,undefined);
+  assert.equal(inspect(measure("0\n9\n$INSUNITS\n70\n4")).imperialHint,undefined);
+  assert.ok(compareContent(mm,snapshot(measure(0))).incompatible);
+  console.log("PASS  Unit conversion, changed headers and geometry, unknown codes, conflicting units and imperial fallback");
+
+  // GDAL can write group 1 before the coordinates. Compare the decoded label
+  // without treating a legacy byte sequence as UTF-8 or stripping whitespace.
+  const mt = (s,x=1,extra="") => "0\nMTEXT\n" + extra + "1\n" + s + "\n" +
+    "10\n" + x + "\n20\n4\n40\n2.5\n71\n7\n";
+  const key = mt("\\U+041a\\U+043b\\U+044e\\U+0447");
+  const old = snap(key,4,"AC1018"), modern = s => snap(mt(s),4,"AC1021");
+  const same = compareContent(old, modern("Ключ"));
+  assert.deepEqual([same.paired,same.changes,same.skipped], [1,0,[0,0]]);
+  const changed = compareContent(old, modern("Kлюч"));
+  assert.deepEqual([changed.paired,changed.changes,changed.ambiguous], [1,1,0]);
+  const [item] = changed.items;
+  assert.deepEqual([item.before.kind,item.before.props[0],item.after.props[0],item.moved],
+    ["MTEXT","Ключ","Kлюч",0]);
+  assert.equal(snap(mt("\\U+03a91\\~\\U+2126")).rows[0].props[0], "Ω1\u00a0Ω");
+  const voltage = compareContent(modern("𝑈 = 5 В"),modern("𝑈 = 6 В"));
+  assert.equal(voltage.changes, 1);
+  assert.deepEqual(voltage.items.map(x => [x.before.props[0],x.after.props[0]]), [["𝑈 = 5 В","𝑈 = 6 В"]]);
+  assert.equal(diff(mt(" X "),mt("X")).changes, 1);
+  assert.equal(modern("\ufffd").omitted.encoding, 1);
+  assert.equal(snap(mt("x".repeat(249))).skipped, 0);
+  assert.equal(diff(mt("X"),label("X",1)).paired, 0);
+  for (const version of ["", "AC1018", "ACbad"]) {
+    const missing = compareContent(old, snap(mt("Ключ"),4,version));
+    assert.deepEqual([missing.changes,missing.skipped,missing.unmatched], [0,[0,1],[1,0]]);
+    assert.equal(missing.omitted[1].encoding, 1);
+  }
+  for (const s of ["A\\PB", "{\\C1;A}", "%<X>%", "%%d", "\\U+0X00", "\\U+D800", "\\U+005cP", "x".repeat(250)]) {
+    assert.equal(snap(mt(s)).omitted.markup, 1, s);
+  }
+  for (const extra of ["41\n5\n", "50\n90\n", "11\n0\n21\n1\n", "75\n1\n", "1\nX\n"]) {
+    assert.equal(snap(mt("X",1,extra)).omitted.layout, 1, extra);
+  }
+  // Only formatting changed. Filtering a neighbour at the same insertion
+  // point must not manufacture an X1 → X2 edit, in either record order.
+  const overlap = diff(mt("X1") + mt("{\\C1;X2}"),mt("{\\C1;X1}") + mt("X2"));
+  assert.deepEqual([overlap.paired,overlap.changes,overlap.ambiguous,overlap.skipped], [0,0,1,[1,1]]);
+  const split = diff(mt("X1") + mt("tail",1,"3\nprefix\n"),mt("X2"));
+  assert.deepEqual([split.paired,split.omitted[0].markup], [0,1]);
+  const swappedNames = diff(mt("X1") + mt("X2",2),mt("X2") + mt("X1",2));
+  assert.deepEqual([swappedNames.changes,swappedNames.ambiguous], [0,2]);
+  const crowded = Array.from({length:20001}, (_,i) => mt("A\\PB",i)).join("");
+  const bounded = diff(crowded + mt("X",20000) + label("T",3), mt("Y",20000) + label("T",3));
+  assert.deepEqual([bounded.limited,bounded.paired,bounded.changes,bounded.ambiguous], [false,1,0,1]);
+  console.log("PASS  MTEXT escapes, lookalikes, skipped neighbours, ambiguous positions and limits");
+
+  // Eight style references change in the LibreCAD profile. Three labels
+  // already requested regular Arial, so only five font records differ.
+  const normal = snapshot(convert(input,"en",false).data);
+  const profile = snapshot(convert(input,"en",true).data);
+  const counts = (a,b) => {
+    const {changes,styles:{labels,ref,font,unknown}} = compareContent(a,b);
+    return [changes,labels,ref,font,unknown];
+  };
+  assert.deepEqual(counts(normal,snapshot(single.data)), [0,8,0,0,0]);
+  assert.deepEqual(counts(normal,profile), [0,8,8,5,0]);
+  assert.deepEqual(counts(profile,normal), [0,8,8,5,0]);
+
+  const style = (name,...fields) => [0,"STYLE",2,name,70,0,...fields,""].join("\n");
+  const styled = (body,rows) => snap(body,4,"AC1018",
+    "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nSTYLE\n" + rows + "0\nENDTAB\n0\nENDSEC\n");
+  const note = mt("R1",1,"7\nNotes\n");
+  // GDAL may omit group 3. An explicit default txt on save is harmless,
+  // but the ACAD flags can distinguish two weights of the same typeface.
+  const acad = (flags,...file) => styled(note,
+    style("Notes",...file,1001,"ACAD",1000,"Arial",1071,flags));
+  assert.deepEqual(counts(acad(0),acad(34,3,"txt")), [0,1,0,0,0]);
+  const weight = compareContent(acad(33554432),acad(0)).styles;
+  assert.equal(weight.font,1);
+  assert.deepEqual(weight.groups[0].changed, ["bold"]);
+  const shape = styled(note,style("Notes",3,"a.shx",4,"big.shx"));
+  const other = styled(note,style("Notes",3,"b.shx",4,"large.shx"));
+  assert.deepEqual(compareContent(shape,other).styles.groups[0].changed.sort(), ["big","file"]);
+  assert.deepEqual(counts(shape,styled(note,style("Other",3,"a.shx"))), [0,1,0,0,1]);
+  const duplicateStyle = style("Notes",3,"a.shx") + style("NOTES",3,"b.shx");
+  assert.deepEqual(counts(shape,styled(note,duplicateStyle)), [0,1,0,0,1]);
+
+  // Removing one exact match from a stack must not make the remaining
+  // label a reliable font match. Reverse both record order and file order.
+  const stack = (...rows) => styled(rows.map(([s,name]) => label(s,0) + "7\n" + name + "\n").join(""),
+    ["B","C","D"].map(name => style(name,3,name+".ttf")).join(""));
+  const source = stack(["R2","B"],["R1","D"]);
+  for (const names of [["B","C"],["C","B"]]) {
+    const copy = stack(["R1",names[0]],["R1",names[1]]);
+    assert.deepEqual(counts(source,copy), [1,2,0,0,2]);
+    assert.deepEqual(counts(copy,source), [1,2,0,0,2]);
+  }
+  console.log("PASS  DXF text styles, LibreCAD profile, GDAL typeface, Big Font and overlapping labels");
+
+  // Use raw bytes, not a test helper that would silently convert them to UTF-8.
+  const coded = (content, page = "ANSI_1251", version = "AC1018", units = 4) => {
+    const header = "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\n" + version +
+      (page === null ? "" : "\n9\n$DWGCODEPAGE\n3\n" + page) +
+      "\n9\n$INSUNITS\n70\n" + units + "\n0\nENDSEC\n";
+    const data = Buffer.from((header + mini + content + tail).replaceAll("\n","\r\n"),"latin1");
+    // Worker ArrayBuffers and subarray-backed Node views must agree.
+    const view = Buffer.concat([Buffer.from("ignore\n"),data]).subarray(7);
+    assert.deepEqual(snapshot(view),snapshot(Uint8Array.from(data).buffer));
+    return snapshot(view);
+  };
+  const octets = s => Buffer.from(s).toString("latin1");
+  const ru = "\xca\xeb\xfe\xf7", de = "Gr\xfc\xdfe";
+  for (const [page,raw,word] of [["ANSI_1251",ru,"Ключ"],["ansi_1252",de,"Grüße"]]) {
+    const two = s => label(s,2) + mt(s);
+    const legacy = coded(two(raw),page);
+    assert.equal(legacy.reading.declared,2);
+    assert.equal(legacy.reading.declaredSample,word);
+    const unicode = snap(two(word),4,"AC1024");
+    for (const d of [compareContent(legacy,unicode),compareContent(unicode,legacy)]) {
+      assert.deepEqual([d.paired,d.changes,d.skipped],[2,0,[0,0]]);
+    }
+    const changed = compareContent(legacy,snap(label(word,2) + mt(word+"1"),4,"AC1024"));
+    assert.deepEqual([changed.paired,changed.changes],[2,1]);
+    assert.equal(coded(label(octets(word),2),page,"AC1021").reading,undefined);
+    assert.equal(coded(two(raw),page,"AC1024").reading.invalid,2);
+  }
+  const encoded = "\\U+041A\\U+043B\\U+044E\\U+0447";
+  const escapes = coded(label(encoded,2) + mt(encoded),null);
+  assert.deepEqual(escapes.rows.map(r=>r.props[0]),["Ключ","Ключ"]);
+  assert.equal(escapes.reading,undefined);
+  const ambiguous = coded(label("\xd0\xa8",1)+mt("\xd0\xa8"));
+  assert.deepEqual([ambiguous.reading.ambiguous,ambiguous.reading.sample,ambiguous.skipped],[2,"Ш",2]);
+  assert.equal(compareContent(ambiguous,modern("Ш")).paired,0);
+  for (const page of [null,"","ANSI_936","ANSI_1251\n9\n$DWGCODEPAGE\n3\nANSI_1252"]) {
+    const unresolved = coded(label(ru,1) + mt(ru),page);
+    assert.deepEqual([unresolved.rows.length,unresolved.reading.unknown],[0,2]);
+  }
+  for (const page of ["ANSI_1251","ANSI_1252"]) {
+    assert.equal(coded(label(octets("\ufffd"),1),page).reading.unknown,1);
+  }
+  assert.equal(coded(mt("\x98")).reading.unknown,1);
+  assert.equal(coded(mt("\x81"),"ANSI_1252").reading.unknown,1);
+  const qgisRaw = mt("\\fLiberation Sans|i0|b0;\\H3.48576;" + octets("Красный"),1,"41\n22\n")
+    .replace("40\n2.5\n","");
+  const ambiguousWidth = coded(qgisRaw,"","AC1018",0);
+  const independent = compareContent(escapes,ambiguousWidth);
+  assert.ok(independent.incompatible);
+  assert.deepEqual([independent.copyReading.ambiguous,independent.copyReading.sample,
+    independent.inline.counts],[1,"Красный",[0,1]]);
+  assert.equal(coded(mt(ru,1,"67\n1\n")).reading,undefined);
+  assert.equal(coded(mt(octets("Скрыто"),1,"8\nSP_HIDDEN\n")).reading.sample,undefined);
+  const hiddenText = coded(label("X1",1) + label(octets("Ш"),1));
+  const stackedText = coded(label("X2",1) + label(octets("Я"),1));
+  assert.equal(compareContent(hiddenText,stackedText).paired,0);
+  const late = coded(label(ru,1) + mt(octets("Ш")) + mt(ru,4));
+  assert.deepEqual(late.rows.map(r=>r.props[0]),["Ключ","Ключ"]);
+  console.log("PASS  TEXT and MTEXT byte encodings, header conflicts, escapes, offsets and missing units");
+
+  const run = (name,text="Ключ") => "{\\f" + name + "|i0|b1;" + text + "}";
+  const initial = modern(run("Arial"));
+  const swap = compareContent(initial, modern(run("Calibri")));
+  assert.deepEqual([swap.changes,swap.inline.paired,swap.inline.changes,swap.styles.font], [0,1,1,0]);
+  assert.deepEqual(swap.inline.examples, [{point:[1,4],from:"Arial|b1|i0",to:"Calibri|b1|i0"}]);
+  assert.equal(compareContent(initial,modern("\\FARIAL|b1|i0;Ключ")).inline.changes, 0);
+  assert.equal(compareContent(initial,modern("\\fArial|b0|i0;Ключ")).inline.changes, 1);
+  for (const [a,b] of [[initial,modern("Ключ")],[modern("Ключ"),initial]]) {
+    const d = compareContent(a,b);
+    assert.deepEqual([d.paired,d.changes,d.inline.changes], [1,0,1]);
+  }
+  const both = compareContent(initial,modern(run("Arial","Kлюч")));
+  assert.deepEqual([both.changes,both.inline.changes], [1,0]);
+  const inlinePair = (a,b,x) => snap(mt(run(a,"R1")) + mt(run(b,"R2"),x));
+  const permute = compareContent(inlinePair("A","B",2),inlinePair("B","A",2)).inline;
+  assert.equal(permute.changes, 2);
+  assert.ok(permute.groups.every(g => g.from === g.to));
+  assert.equal(compareContent(inlinePair("A","B",1),inlinePair("B","A",1)).inline.paired, 0);
+  const qgis = face => snap(mt("\\f" + face + "|i0|b0;\\H3.48576;330\\~Ω",1,"41\n22\n")
+    .replace("40\n2.5\n",""),0,"AC1018");
+  const exported = compareContent(qgis("Liberation Sans"),qgis("Arial"));
+  assert.ok(exported.incompatible);
+  assert.deepEqual(exported.inline.counts, [1,1]);
+  assert.equal(exported.inline.paired, 0);
+  assert.deepEqual(exported.inline.groups.map(g => [g.from,g.to]), [[1,0],[0,1]]);
+  for (const raw of ["{\\fA;X}{\\fB;Y}","X\\fB;Y","\\fA;X\\PB","\\fA|b1|b0;X",
+    "\\fA|i3;X","\\fA;","\\fA;{X}","\\fA;\\H0;X","\\fC:/local.ttf;X","\\fA;X\\fB;Y"]) {
+    const d = compareContent(modern(raw),initial);
+    assert.deepEqual([d.paired,d.inline.unknown[0]], [0,1],raw);
+  }
+  assert.equal(snap(mt("\\fB;Y",1,"3\nprefix\n")).inline.unknown,1);
+  assert.equal(snap(mt("\\fA;Y",1,"67\n1\n")).inline,undefined);
+  assert.equal(snap(mt("\\fШрифт;X"),4,"AC1018").inline.unknown,1);
+  assert.equal(compareContent(initial,big).inline,undefined);
+  const manyFonts = snap(Array.from({length:140},(_,i) => mt(run("F"+i,"X"),i)).join(""));
+  const fontLimit = compareContent(manyFonts,manyFonts).inline;
+  assert.deepEqual([fontLimit.groups.length,fontLimit.more,fontLimit.unknown[0]], [12,true,12]);
+  console.log("PASS  MTEXT overrides, flag order, QGIS without units, mixed runs, swaps and limits");
 
   const poly = (points, flags = 0) => "0\nLWPOLYLINE\n90\n" + points.length + "\n70\n" + flags +
     "\n" + points.map(([x,y]) => "10\n" + x + "\n20\n" + y + "\n").join("");

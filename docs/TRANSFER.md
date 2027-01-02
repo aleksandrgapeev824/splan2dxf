@@ -6,7 +6,25 @@
 
 **1 January 2027.** The question is whether an engineer can open a sheet, change one component, save and reopen it without losing anything else. These are targeted observations about [this build][build]. The synthetic cases exercise specific layouts. They cannot estimate success on arbitrary user drawings.
 
-**New comparison check.** The [checker](../site/inspect.mjs) supplements the original counts with a local comparison. Run the [probes](../verification/transfer_probes.py) and compare `inventoryChanged` with `content`. The original A4 and an unedited ezdxf save match on 158 of 162 records, including ten LWPOLYLINE paths and six SOLID arrowheads. The four HATCH records are counted only. In addition to the four edits below, the probes change a wire corner by 0.4 mm, move one SOLID vertex by 0.5 mm or close a wire. Each edit changes one pair. Reversing paths without XDATA causes no differences. Changing units suppresses coordinate comparison. Desktop CAD round trips remain open.
+**Local comparison.** Run the [probes](../verification/transfer_probes.py) and compare `inventoryChanged` with `content`. On A4, counts stay constant across all nine edits. The [checker](../site/inspect.mjs) matches 162 of 162 entities after a clean ezdxf save, including the four round SP_DOT hatches. Each edit changes one pair. In addition to the four edits below, try moving a wire corner by 0.4 mm or a SOLID vertex by 0.5 mm, closing a wire, shifting a junction by 1 mm or reducing its radius from 0.75 to 0.5 mm. Reordering the two arcs without XDATA gives no change. A triangle on the same layer is skipped and the original dot has no match. Different units stop coordinate comparison.
+
+**Same text, different font.** Convert [demo.spl8](../examples/demo.spl8) twice, with the default settings and with the LibreCAD profile. Compare the two DXFs. All eight TEXT objects change style names, but only five lose the bold flag and switch from arialbd.ttf to arial.ttf. The other three already use arial.ttf. On two copies written by GDAL 3.10.3, three names changed while five MTEXT labels lost bold under an unchanged name. These numbers overlap and must be read separately. Compare the screen and the PDF in the target CAD program. In particular, check Ключ and 330 Ω.
+
+**Check the scale before changing units.** Compare a drawing with its saved copy. Changing $INSUNITS from mm to inches without changing the numbers can turn 34 mm into 863.6 mm on import. If the coordinates were divided by 25.4 as well, the physical length can be correct. In FreeCAD 1.0.0 we measured both outcomes after a save and reopen. For a copy with $INSUNITS absent or zero, even $MEASUREMENT = 0 instead of 1 changed the import size in that version. Open a fresh copy and measure the same two terminals in both files. Check the source units in the import dialog before applying any scale factor.
+
+DXF Check looks for a common ratio in the sorted lengths and XY spans of at least three straight segments of differing lengths (LINE or open two-vertex LWPOLYLINE). It checks mm, cm, m, km, inches and feet. A matching pattern says nothing about blocks, curves or the whole sheet. The checker never rescales the drawing. Different, missing, conflicting or unknown insertion units prevent matching individual objects.
+
+**A font can change inside MTEXT.** Compare `{\fArial|b0|i0;R1}` with `{\fCalibri|i0|b0;R1}` at the same point in two millimetre drawings. Expect one changed font request and no text edit. A whole-label command can override the STYLE table. A mixed label such as `{\fArial;R}{\fCalibri;1}` is reported as unresolved. Without matching units, check the counts by font only. The checker does not detect a fallback selected by the operating system.
+
+**Same label count, different letters.** Open the original and the saved copy in DXF Check. For DXF R2007 and newer, check for invalid UTF-8. For R12–2004 the checker can read short TEXT and MTEXT fields using an explicit ANSI_1251 or ANSI_1252 header. If non-ASCII bytes also form valid UTF-8, the checker flags the ambiguity even without units and skips the label in position comparisons. For example, D0 A8 reads as Ш in UTF-8 and РЁ in Windows-1251. A wrong header can still produce wrong letters. Check the local preview against a known label, then reopen the original with the correct encoding before saving another copy.
+
+**Fewer labels after saving?** Search for one missing identifier, select the object in CAD and compare that area with the original PDF. Eight labels can become zero both when the writer drops the text and when it converts all eight to outlines. Also check blocks. Keep the original DXF until you can edit and print the copy.
+
+**Why does search miss Ключ?** In the checker, try the built-in pair. Both drawings contain a 34 mm line and one MTEXT label. The first letter changes from Cyrillic К (U+041A) to Latin K (U+004B). Counts stay the same. For your own drawing, paste the label from the CAD text editor into search and check the original before renaming anything.
+
+**Two fills in demo.dxf.** Move the resistor fill vertex from (74, 58) to (75, 58) mm, leaving the outline intact. In a fresh copy, move the triangle vertex from (127, 31) to (127.3, 31.4) mm. The [browser and offline tests](../verification/dxf_changes.py) expect 26 pairs each time and one change of 1 mm or 0.5 mm respectively. Reversing the boundary gives no change. Adding a hole leaves the original fill unmatched and the copy outside the check. Verify colour in CAD.
+
+**Check in CAD.** For an independent check of copies B, J and K below, record [COMPAREHATCH][ac-hatch] in AutoCAD 2026. Its initial value of 0 omits hatches from drawing comparison. Repeat with 1. In [KOMPAS-3D v24][km-hatch], test original and optimised hatch boundaries in separate imports. Save, reopen and check the centre and radius at (55, 255) mm as well as the other three dots. These are test instructions. Desktop results are still needed.
 
 ### What should change first
 
@@ -27,7 +45,28 @@
 
 **1 января 2027 года.** Главный вопрос для инженера — можно ли открыть лист, поправить один элемент, сохранить и получить обратно все остальные детали без изменений. Здесь описаны отдельные проверки [этой сборки][build]. Искусственные примеры не позволяют оценить долю успешных переносов на произвольных проектах.
 
-**Новая проверка содержимого.** [Модуль сравнения](../site/inspect.mjs) дополняет прежние счётчики. Запустите [тест](../verification/transfer_probes.py) и сравните `inventoryChanged` с `content`. У А4 и его копии после сохранения в ezdxf без правок совпадают 158 из 162 объектов, включая десять полилиний LWPOLYLINE и шесть наконечников SOLID. Четыре объекта HATCH учитываются только в счётчиках. К четырём правкам ниже добавлены сдвиг угла провода на 0,4 мм, смещение вершины SOLID на 0,5 мм и замыкание провода. Каждая правка меняет одну пару. Обратный обход полилиний без XDATA отличий не даёт. При смене единиц сравнение координат пропускается. Для проверки переноса в настольные САПР нужны отдельные прогоны.
+**Локальное сравнение.** Запустите [тест](../verification/transfer_probes.py) и сравните `inventoryChanged` с `content`. Во всех девяти опытах с правкой счётчики А4 остаются прежними. После пересохранения в ezdxf без правок [проверка](../site/inspect.mjs) сопоставляет 162 из 162 объектов, включая четыре круглые заливки SP_DOT. Каждая правка меняет одну пару. В дополнение к четырём правкам ниже попробуйте сдвинуть угол провода на 0,4 мм или вершину SOLID на 0,5 мм, замкнуть провод, сдвинуть точку соединения на 1 мм или уменьшить её радиус с 0,75 до 0,5 мм. Перестановка двух дуг без XDATA отличий не даёт. Треугольник на том же слое пропускается, а исходная точка остаётся без пары. При разных единицах координаты не сравниваются.
+
+**Тот же текст, другой шрифт.** Дважды преобразуйте [demo.spl8](../examples/demo.spl8) с обычными настройками и с профилем LibreCAD. Сравните полученные DXF. Во всех восьми TEXT меняется имя стиля. У пяти при этом arialbd.ttf сменяется на arial.ttf и снимается признак полужирного начертания. У остальных трёх arial.ttf был изначально. После записи обоих вариантов через GDAL 3.10.3 меняются три имени, а у пяти MTEXT пропадает полужирное начертание при прежнем имени. Эти счётчики нельзя складывать. Сравните «Ключ» и «330 Ω» на экране и при печати в PDF из вашей САПР.
+
+**Проверьте масштаб до смены единиц.** Сравните чертёж с пересохранённой копией. При смене $INSUNITS с миллиметров на дюймы без пересчёта чисел 34 мм после импорта могут превратиться в 863,6 мм. Если координаты тоже разделили на 25,4, физический размер может быть верным. В FreeCAD 1.0.0 мы измерили оба результата после сохранения и повторного открытия. При нулевом или отсутствующем $INSUNITS даже смена $MEASUREMENT с 1 на 0 повлияла на размер в этой версии. Измерьте расстояние между теми же клеммами в исходнике и копии. Сначала проверьте единицы исходника в настройках импорта.
+
+Проверка ищет общий коэффициент для набора длин и габаритов по X и Y. Нужны хотя бы три прямых отрезка разной длины (LINE или открытые LWPOLYLINE из двух вершин). Поддерживаются мм, см, м, км, дюймы и футы. Вывод относится только к этим отрезкам. Блоки и кривые проверьте отдельно. Программа не масштабирует чертёж. Если единицы различаются, противоречат друг другу, неизвестны или отсутствуют, сопоставление отдельных объектов отключено.
+
+**Шрифт меняется и внутри MTEXT.** Сравните `{\fArial|b0|i0;R1}` и `{\fCalibri|i0|b0;R1}` в одной точке двух чертежей в миллиметрах. Изменится одна команда шрифта, сам текст останется прежним. Такая команда может перекрывать таблицу STYLE. Если в строке два шрифта, как в `{\fArial;R}{\fCalibri;1}`, проверка отметит пропуск. При неизвестных или разных единицах сравните только количество надписей по шрифтам. Какой шрифт фактически выбрала система, по DXF определить нельзя.
+
+**Количество надписей совпало, буквы изменились.** Откройте исходник и копию в проверке DXF. Для DXF 2007 и новее проверьте предупреждения об ошибках UTF-8. Для R12–2004 проверка читает короткие поля TEXT и MTEXT по заголовку ANSI_1251 или ANSI_1252. Если байты с символами вне ASCII подходят и для UTF-8, появится предупреждение даже без единиц чертежа. Такая надпись пропускается при сравнении по координатам. Например, D0 A8 означает «Ш» в UTF-8 и «РЁ» в Windows-1251. Заголовок тоже бывает ошибочным. Сверьте показанный пример с известной надписью, затем откройте исходник в нужной кодировке и сохраните новую копию.
+
+**После сохранения надписей стало меньше?** Найдите обозначение через поиск, выделите объект в САПР и сравните этот участок с исходным PDF. Счётчик покажет 8 → 0 и при удалении всех надписей, и при переводе букв в контуры. Проверьте также содержимое блоков. Сохраните оригинал, пока не проверите редактирование и печать копии.
+
+**Почему поиск не находит «Ключ»?** В проверке DXF нажмите «Найти подмену буквы в слове „Ключ“». В обоих файлах по одному отрезку длиной 34 мм и одной надписи MTEXT. В копии кириллическая К (U+041A) заменена латинской K (U+004B). Счётчики совпадают. На своей схеме попробуйте вставить в поиск надпись из текстового редактора САПР и сверьтесь с оригиналом перед заменой.
+
+**Две заливки в demo.dxf.** Перенесите вершину заливки резистора из (74 / 58) в (75 / 58) мм, оставив обводку на месте. В другой копии перенесите вершину треугольника из (127 / 31) в (127,3 / 31,4) мм. [Тест на сайте и без сети](../verification/dxf_changes.py) ожидает каждый раз 26 пар и одну правку на 1 мм или 0,5 мм соответственно. Обратный обход контура отличий не даёт. Если добавить отверстие, исходная заливка останется без пары, а новая попадёт в число непроверенных. Цвет проверьте в САПР.
+
+**Проверка в САПР.** Для копий B, J и K из практикума запишите значение [COMPAREHATCH][ac-hatch] в AutoCAD 2026. При исходном значении 0 сравнение чертежей пропускает штриховки. Повторите со значением 1. В [КОМПАС-3D v24][km-hatch] отдельно проверьте импорт с исходными границами штриховок и с их оптимизацией. Сохраните файл, откройте снова, проверьте центр и радиус точки у (55, 255) мм и три соседние точки. Результатов этих опытов пока нет.
+
+[ac-hatch]: https://help.autodesk.com/view/ACD/2026/ENU/index.html?guid=GUID-BBB5E4A0-B607-4898-9A6B-A65C51551EE5
+[km-hatch]: https://help.ascon.ru/KOMPAS/24/ru-RU/chtenie_strelok_razmer_vinosok.html
 
 ### Что менять в первую очередь
 
@@ -64,13 +103,17 @@ The 16 external files are a separate manual check. For each SPL8 under [fixtures
 
 ### Exercise
 
-After the build described above, use a new ZIP filename. The command runs the probes first. It packages the same nine compatible DXF copies, the offline checker, the reference drawing and its PDF. Share only `student/` with the class and keep `teacher/answers.txt` separately. The two controls preserve the supported geometry. Each of the other seven files has one detected change. The incompatible units case stays in the test suite.
+After the build described above, use a new ZIP filename. The command runs the probes first. It packages the same eleven compatible DXF copies, the offline checker, the reference drawing and its PDF. Share only `student/` with the class and keep `teacher/answers.txt` separately. The two controls preserve the supported geometry. Each of the other nine files has one detected change. The incompatible units case stays in the test suite.
 
-После сборки укажите новое имя архива. Скрипт сначала проверит девять копий с одинаковыми единицами и соберёт их вместе с автономной проверкой, эталоном и PDF. Студентам выдайте только папку `student/`. Ответы лежат в `teacher/answers.txt`. Две контрольные копии сохраняют проверяемую геометрию, в остальных семи обнаруживается по одной правке. Пример с другими единицами остаётся в тестах.
+После сборки укажите новое имя архива. Скрипт сначала проверит одиннадцать копий с одинаковыми единицами и соберёт их вместе с автономной проверкой, эталоном и PDF. Студентам выдайте только папку `student/`. Ответы лежат в `teacher/answers.txt`. Две контрольные копии сохраняют проверяемую геометрию, в остальных девяти обнаруживается по одной правке. Пример с другими единицами остаётся в тестах.
 
 ~~~sh
 python verification/transfer_probes.py --exercise dxf-lab.zip
 ~~~
+
+**Independent check.** In the extracted `student` folder, run `ogrinfo -ro -al -json -features J.dxf` and repeat for K, B, F and the original. GDAL 3.10.3 returned four SP_DOT polygons in each file. For the top one, the midpoint and half-width of its X range were 56 and 0.75 mm in J, 55 and 0.5 mm in K, 55 and 0.75 mm elsewhere. This works here because these arcs include the left and right extrema as endpoints. A polygon approximation can miss extrema at other angles.
+
+**Независимая проверка.** В распакованной папке `student` выполните `ogrinfo -ro -al -json -features J.dxf`. Повторите для K, B, F и оригинала. GDAL 3.10.3 вернул по четыре многоугольника SP_DOT. У верхнего середина диапазона X и половина его ширины составили 56 и 0,75 мм в J, 55 и 0,5 мм в K, 55 и 0,75 мм в трёх остальных файлах. Здесь концы дуг совпадают с крайними точками по X. При других углах многоугольная аппроксимация может их пропустить.
 
 ## Code
 

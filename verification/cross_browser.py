@@ -49,6 +49,52 @@ def check_viewer(tab, base):
     check_width(tab, "html")
 
 
+def check_fonts(tab, base):
+    tab.goto(base + "ru/splan-v-dxf/#inspect")
+    tab.locator("#font-example").click()
+    result = tab.locator("#dxf-content")
+    expect(result).to_contain_text("arialbd.ttf → arial.ttf")
+    expect(result).to_have_attribute("data-changes", "0")
+    check_width(tab, "#dxf-content")
+    tab.locator("#letters").click()
+    expect(result).to_contain_text("U+041A → U+004B")
+    expect(result).not_to_contain_text("arialbd.ttf")
+    check_width(tab, "html")
+
+    # Test the worker's actual Windows decoder, not a Unicode string fixture.
+    def sample(name, version, codec):
+        data = "\n".join(map(str, [
+            0,"SECTION",2,"HEADER",9,"$ACADVER",1,version,9,"$DWGCODEPAGE",3,"ANSI_1251",
+            9,"$INSUNITS",70,4,0,"ENDSEC",0,"SECTION",2,"ENTITIES",
+            0,"TEXT",10,5,20,2,40,2.5,1,"Ключ",0,"ENDSEC",0,"EOF",""]))
+        return {"name":name, "mimeType":"image/vnd.dxf", "buffer":data.encode(codec)}
+
+    tab.set_input_files("#dxf-input", sample("old.dxf","AC1018","cp1251"))
+    expect(tab.locator("#dxf-reading")).to_contain_text("Ключ")
+    tab.set_input_files("#second-dxf", sample("new.dxf","AC1024","utf-8"))
+    expect(tab.locator("#dxf-status")).to_have_text("old.dxf → new.dxf")
+    expect(result).to_contain_text("Сопоставлено 1")
+    expect(result).to_have_attribute("data-changes", "0")
+    check_width(tab, "#dxf-reading")
+    check_width(tab, "html")
+
+    # Test both directions of an insertion-unit change at phone width.
+    raw = (Path("build/pages") / "demo.dxf").read_bytes()
+    marker = b"$INSUNITS\r\n 70\r\n4\r\n"
+    assert raw.count(marker) == 1
+    alt = raw.replace(marker, marker.replace(b"4", b"1"))
+    for first, second, op in [(raw,alt,"×"),(alt,raw,"÷")]:
+        tab.set_input_files("#dxf-input", {"name":"a.dxf","mimeType":"image/vnd.dxf","buffer":first})
+        expect(tab.locator("#dxf-status")).to_have_text("a.dxf")
+        tab.set_input_files("#second-dxf", {"name":"b.dxf","mimeType":"image/vnd.dxf","buffer":second})
+        expect(tab.locator("#dxf-status")).to_have_text("a.dxf → b.dxf")
+        scale = result.locator(".dxf-scale")
+        expect(scale).to_have_attribute("data-scale","header")
+        expect(scale).to_contain_text(op + " 25,4")
+        check_width(tab, ".dxf-scale")
+        check_width(tab, "html")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("engine", choices=("firefox", "webkit"))
@@ -62,8 +108,9 @@ def main():
             errors = []
             tab.on("pageerror", lambda error: errors.append(str(error)))
             check_viewer(tab, base)
+            check_fonts(tab, base)
             assert not errors, errors
-            print(f"PASS  {args.engine} {browser.version}, 320 px, A4, Cyrillic search and DXF sheets 3,1")
+            print(f"PASS  {args.engine} {browser.version}, 320 px, A4, Cyrillic search, DXF sheets 3,1, styles and MTEXT")
         finally:
             browser.close()
 

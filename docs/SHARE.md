@@ -160,13 +160,13 @@ splan2dxf öffnet `.spl8` und `.spl7` (Beta) lokal auf Ihrem Gerät und exportie
 
 [Schaltplan öffnen](https://oopssec.github.io/splan2dxf/de/spl8-oeffnen/) · [In DXF umwandeln](https://oopssec.github.io/splan2dxf/de/) · [Stückliste in Excel](https://oopssec.github.io/splan2dxf/de/splan-stueckliste/#sheets) · [Blätter für CSV und DXF auswählen](https://oopssec.github.io/splan2dxf/de/spl8-oeffnen/#sheets) · [DXF prüfen](https://oopssec.github.io/splan2dxf/de/splan-in-dxf/#inspect) · [Kurzübung](PRACTICE.md#deutsch)
 
-## DXF · Девять копий · Nine copies · Neun Kopien
+## DXF · Одиннадцать копий · Eleven copies · Elf Kopien
 
-**RU** На всех девяти копиях по 162 объекта. На одной провод укоротили на 0,3 мм. На другой те же вершины записаны в обратном порядке. Какие отличия влияют на чертёж? Распакуйте папку `student`, откройте `DXFCheck.html`, выберите `indicator.dxf` и сравните с ним каждую копию. Назовите пропущенные объекты и проверьте их отдельно.
+**RU** Во всех одиннадцати копиях по 162 объекта. На одной провод укоротили на 0,3 мм. На другой те же вершины записаны в обратном порядке. Какие отличия влияют на чертёж? Распакуйте папку `student`, откройте `DXFCheck.html`, выберите `indicator.dxf` и сравните с ним каждую копию. Найдите две копии с изменённой точкой соединения. Где сместился центр, а где изменился радиус?
 
-**EN** All nine copies contain 162 entities. In one, a wire is 0.3 mm shorter. In another, the same vertices are stored in reverse order. Which differences affect the drawing? Extract the `student` folder, open `DXFCheck.html`, select `indicator.dxf` and compare each copy with it. Identify the skipped objects and check them separately.
+**EN** All eleven copies contain 162 entities. In one, a wire is 0.3 mm shorter. In another, the same vertices are stored in reverse order. Which differences affect the drawing? Extract the `student` folder, open `DXFCheck.html`, select `indicator.dxf` and compare each copy with it. Find the two copies with a changed junction dot. Which centre moved and which radius changed?
 
-**DE** Alle neun Kopien enthalten 162 Objekte. In einer ist eine Leitung 0,3 mm kürzer. In einer anderen ist die Reihenfolge der Punkte umgekehrt. Was ändert die Zeichnung? Entpacken Sie den Ordner `student`, öffnen Sie `DXFCheck.html`, wählen Sie `indicator.dxf` und vergleichen Sie jede Kopie damit. Prüfen Sie die übersprungenen Objekte gesondert.
+**DE** Alle elf Kopien enthalten 162 Objekte. In einer ist eine Leitung 0,3 mm kürzer. In einer anderen ist die Reihenfolge der Punkte umgekehrt. Was ändert die Zeichnung? Entpacken Sie den Ordner `student`, öffnen Sie `DXFCheck.html`, wählen Sie `indicator.dxf` und vergleichen Sie jede Kopie damit. Finden Sie die beiden Kopien mit einem veränderten Verbindungspunkt. Wo hat sich der Mittelpunkt verschoben und wo hat sich der Radius geändert?
 
 [Собрать комплект с ответами · Build the exercise with answers · Übung mit Lösungen erstellen](TRANSFER.md#exercise)
 

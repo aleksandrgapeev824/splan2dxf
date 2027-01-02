@@ -102,7 +102,8 @@ def crossings():
 
 def edits(pages):
     # Each edit starts with a fresh copy. Compare to a no-edit ezdxf round trip.
-    for name in ("resave", "unit", "value", "letter", "terminal", "wire", "bend", "tip", "reversed", "closure"):
+    for name in ("resave", "unit", "value", "letter", "terminal", "wire", "bend", "tip", "reversed",
+                 "closure", "junction", "radius", "arcs", "polygon"):
         doc = ezdxf.readfile(pages / "indicator.dxf")
         model = doc.modelspace()
         if name == "unit":
@@ -121,6 +122,24 @@ def edits(pages):
             wire = next(e for e in model.query("LINE") if e.dxf.layer == "SP_WIRE"
                         and e.dxf.end.isclose((105, 255, 0)))
             wire.dxf.end = wire.dxf.end + (-0.3, 0, 0)
+        if name in ("junction", "radius", "arcs", "polygon"):
+            dot = next(e for e in model.query("HATCH") if e.dxf.layer == "SP_DOT")
+            edges = dot.paths[0].edges
+            if len(edges) != 2 or any(not e.center.isclose((55, 255)) or e.radius != 0.75 for e in edges):
+                raise ValueError("Update the junction control for this A4 revision")
+            if name == "junction":
+                for edge in edges:
+                    edge.center += (1, 0)
+            elif name == "radius":
+                for edge in edges:
+                    edge.radius = 0.5
+            elif name == "arcs":
+                dot.discard_xdata("SPLAN8")
+                edges.reverse()
+            else:
+                # Same layer and entity count, but not a circular boundary.
+                dot.paths.clear()
+                dot.paths.add_polyline_path([(54, 254), (56, 254), (55, 256)], is_closed=True)
         if name in ("bend", "tip", "reversed", "closure"):
             for entity in model:
                 entity.discard_xdata("SPLAN8")
@@ -182,23 +201,25 @@ def exercise(path, pages, copies):
         ("value", "TEXT 330 → 470", "Номинал 330 заменён на 470"),
         ("closure", "Open wire closed", "Разомкнутая полилиния замкнута"),
         ("tip", "SOLID vertex +0.5 mm", "Вершина наконечника смещена на 0,5 мм"),
+        ("junction", "HATCH centre X 55 → 56 mm", "Центр точки соединения смещён вправо на 1 мм"),
+        ("radius", "HATCH radius 0.75 → 0.5 mm", "Радиус точки соединения изменён с 0,75 до 0,5 мм"),
     )
-    if {k for k, _, _ in cases} != set(copies) - {"unit"}:
+    if {k for k, _, _ in cases} != set(copies) - {"unit", "arcs", "polygon"}:
         raise ValueError("Update the exercise key for the current controls")
     files = {name: (pages / name).read_bytes() for name in
              ("DXFCheck.html", "indicator.dxf", "indicator.pdf", "LICENSE", "NOTICES.txt")}
     files["START.txt"] = (
         "Extract the entire folder. Open DXFCheck.html in a desktop browser.\n"
-        "Choose indicator.dxf as the original. Compare A.dxf through I.dxf one at a time.\n"
+        "Choose indicator.dxf as the original. Compare A.dxf through K.dxf one at a time.\n"
         "For each copy record the counts, changed object and evidence, or explain why it matches.\n"
-        "Use the PDF to locate XT1 and XT2. Verify the spacing in CAD. Which objects were skipped?\n\n"
+        "Use the PDF to locate XT1 and XT2. Verify the spacing in CAD. Were any objects skipped?\n\n"
         "Распакуйте папку целиком. Откройте DXFCheck.html в браузере на компьютере.\n"
-        "Выберите исходный indicator.dxf. По очереди сравните с ним копии от A.dxf до I.dxf.\n"
+        "Выберите исходный indicator.dxf. По очереди сравните с ним копии от A.dxf до K.dxf.\n"
         "Запишите счётчики. Для каждой копии обоснуйте совпадение или назовите объект и правку.\n"
-        "Найдите XT1 и XT2 в PDF и проверьте расстояние в САПР. Что пропущено при сравнении?\n"
+        "Найдите XT1 и XT2 в PDF и проверьте расстояние в САПР. Есть ли пропущенные объекты?\n"
     ).encode("utf-8-sig")
-    key = ["indicator.dxf · XT1 – XT2 = 102 mm · 162 entities · 158 paired · 4 HATCH skipped", ""]
-    for letter, (name, en, ru) in zip("ABCDEFGHI", cases, strict=True):
+    key = ["indicator.dxf · XT1 – XT2 = 102 mm · 162 entities · 162 paired · 0 skipped", ""]
+    for letter, (name, en, ru) in zip("ABCDEFGHIJK", cases, strict=True):
         files[letter + ".dxf"] = copies[name]
         key.append(f"{letter}   {en}  /  {ru}")
     # Never overwrite a teacher's existing archive or include arbitrary workspace files.
@@ -212,7 +233,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pages", type=Path, default=Path("build/pages"))
     parser.add_argument("--exercise", type=Path, metavar="NEW.zip",
-                        help="Save the nine checked A4 copies, offline checker and answer key")
+                        help="Save the eleven checked A4 copies, offline checker and answer key")
     parser.add_argument("--qet", type=Path, help="Trusted local tools/splan_import directory")
     args = parser.parse_args()
     if args.exercise and (args.exercise.suffix.lower() != ".zip" or args.exercise.exists()):
